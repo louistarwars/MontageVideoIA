@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bobine Studio</title>
+<meta name="description" content="Bobine monte ta vidéo en motion design : écris ton script, dépose ta voix off, décris chaque passage en une phrase. Découpe, animation et export MP4, dans ton navigateur.">
+<meta name="theme-color" content="#0E1119">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400..700&family=Instrument+Serif&display=swap">
+<link rel="stylesheet" href="css/bobine.css">
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" width="0" height="0">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z" fill="currentColor"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zm13 0v14L9.5 12z" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM5 5l9.5 7L5 19z" fill="currentColor"/></symbol>
+  <symbol id="i-wand" viewBox="0 0 24 24"><path d="M4 20 15 9m2.5-5 .7 2.3 2.3.7-2.3.7-.7 2.3-.7-2.3L14.5 7l2.3-.7zM6.5 4l.5 1.5 1.5.5L7 6.500 6.500 8 6 6.500 4.500 6 6 5.500zm12 10 .5 1.500 1.500.5-1.500.5-.5 1.500-.5-1.500-1.500-.5 1.500-.5z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 3.500a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM6 11.500a6 6 0 0 0 12 0M12 17.500V21m-3.500 0h7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M5 10.500h14M5 15h9M5 19.500h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><path d="M4.500 5.500h15v13h-15zM4.500 15.500l4.500-4.500 4 4 2.500-2.500 4 4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><circle cx="15.500" cy="9.500" r="1.400" fill="currentColor"/></symbol>
+  <symbol id="i-split" viewBox="0 0 24 24"><path d="M12 3v18M4.500 7.500h4.500v9H4.500zm10.500 0h4.500v9H15z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><path d="M4.500 6.500h15v4.500h-15zm0 6.500h15v4.500h-15zM12 9v6m-2-2 2 2 2-2" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.500h4V7m-7.500 0 .8 12.500h9.400L17.500 7M10 10.500v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5m-6 6 6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.900" stroke-linecap="round"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 15.500V4m-4.500 4.500L12 4l4.500 4.500M5 14v5.500h14V14" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.500 4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+  <symbol id="i-reel" viewBox="0 0 32 32"><circle cx="16" cy="16" r="13.500" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="16" r="2.600" fill="currentColor"/><circle cx="16" cy="8.200" r="2.900" fill="currentColor"/><circle cx="9.200" cy="19.900" r="2.900" fill="currentColor"/><circle cx="22.800" cy="19.900" r="2.900" fill="currentColor"/></symbol>
+</svg>
+
+<a class="skip" href="#contenu">Aller au contenu</a>
+
+<!-- ======================= ACCUEIL ======================= -->
+<div id="vue-accueil" class="vue">
+  <div class="mire" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <header class="nav">
+    <div class="wrap nav-in">
+      <a class="logo" href="#accueil" aria-label="Bobine, accueil"><svg class="logo-mark" aria-hidden="true"><use href="#i-reel"/></svg><span>Bobine</span></a>
+      <nav class="nav-links" aria-label="Sections">
+        <a href="#fonctionnement">Comment ça marche</a>
+        <a href="#capacites">Ce que fait Bobine</a>
+        <a href="#questions">Questions</a>
+      </nav>
+      <a class="btn btn-primary" href="#studio">Ouvrir le studio</a>
+    </div>
+  </header>
+
+  <main id="contenu">
+    <section class="hero">
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <p class="eyebrow">Montage vidéo par IA, dans ton navigateur</p>
+          <h1>Ta voix, mise en <em>mouvement</em>.</h1>
+          <p class="lede">Écris ton script, dépose ta voix off, décris chaque passage en une phrase. Bobine découpe, anime et exporte ta vidéo en MP4.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary btn-lg" href="#studio">Ouvrir le studio</a>
+            <a class="btn btn-ghost btn-lg" href="#fonctionnement">Voir les quatre étapes</a>
+          </div>
+          <ul class="facts">
+            <li>Sans inscription</li>
+            <li>Ta voix reste sur ta machine</li>
+            <li>MP4 jusqu’en 4K</li>
+          </ul>
+        </div>
+
+        <figure class="moniteur" aria-label="Démonstration : une vidéo montée par Bobine">
+          <div class="moniteur-ecran">
+            <canvas id="demo-canvas" width="960" height="540" role="img" aria-label="Animation de démonstration en six blocs"></canvas>
+            <button class="moniteur-play" id="demo-toggle" type="button" aria-label="Mettre la démonstration en pause"><svg class="ic" aria-hidden="true"><use href="#i-pause"/></svg></button>
+          </div>
+          <div class="moniteur-bande" id="demo-strip" role="group" aria-label="Blocs de la démonstration"></div>
+          <figcaption>
+            <span class="tc" id="demo-tc">00:00.0</span>
+            <span class="moniteur-phrase"><b>La phrase donnée à Bobine</b><span id="demo-desc"></span></span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="bloc-section" id="fonctionnement">
+      <div class="wrap">
+        <h2>Du script à la vidéo, en quatre étapes.</h2>
+        <ol class="etapes">
+          <li>
+            <span class="etape-tc">Étape 1</span>
+            <h3>Écris ou colle ton script</h3>
+            <p>Bobine le découpe en blocs d’une ou deux phrases. Tu peux les couper, les fusionner et les réordonner.</p>
+          </li>
+          <li>
+            <span class="etape-tc">Étape 2</span>
+            <h3>Ajoute ta voix</h3>
+            <p>Importe un MP3, un WAV ou un M4A, ou enregistre-toi. Les silences sont raccourcis et chaque bloc reçoit sa portion de voix. Sans voix, la durée est estimée.</p>
+          </li>
+          <li>
+            <span class="etape-tc">Étape 3</span>
+            <h3>Décris l’animation</h3>
+            <p>Une phrase par bloc suffit : « un compteur qui grimpe à 10 000, avec des confettis ». Claude compose la scène, tu fais tes retours en une phrase aussi.</p>
+          </li>
+          <li>
+            <span class="etape-tc">Étape 4</span>
+            <h3>Ajuste et exporte</h3>
+            <p>Palette, format, transitions, sous-titres. L’export se fait dans ton navigateur, en MP4, de 720p à la 4K.</p>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <section class="bloc-section alt" id="capacites">
+      <div class="wrap">
+        <h2>Ce que fait Bobine, précisément.</h2>
+        <dl class="fiche">
+          <div><dt>Découpe du script</dt><dd>Blocs d’une à deux phrases, calés sur la ponctuation.</dd><dd class="spec">≈ 165 mots / min</dd></div>
+          <div><dt>Nettoyage de la voix</dt><dd>Repère les blancs, garde une respiration, resserre le reste.</dd><dd class="spec">pause max. 0,25 s</dd></div>
+          <div><dt>Scènes sur mesure</dt><dd>Texte animé, compteurs, graphiques, formes, tracés, particules.</dd><dd class="spec">12 types de calques</dd></div>
+          <div><dt>Trois formats</dt><dd>La même vidéo en paysage, en vertical ou en carré.</dd><dd class="spec">16:9 · 9:16 · 1:1</dd></div>
+          <div><dt>Sous-titres incrustés</dt><dd>Le texte du script, affiché par petits groupes de mots.</dd><dd class="spec">≤ 4 mots à la fois</dd></div>
+          <div><dt>Export vidéo</dt><dd>Encodage image par image, plus rapide que la lecture.</dd><dd class="spec">MP4 · 30 ou 60 i/s</dd></div>
+        </dl>
+      </div>
+    </section>
+
+    <section class="bloc-section" id="ia">
+      <div class="wrap">
+        <h2>Deux façons de monter.</h2>
+        <div class="duo">
+          <article>
+            <p class="eyebrow">Avec Claude</p>
+            <h3>Des animations écrites pour ta phrase</h3>
+            <p>Claude lit le bloc, ta description et la durée de la voix, puis compose la scène élément par élément. Tu corriges d’un retour : « plus gros », « mets le graphique à gauche ».</p>
+            <p class="note">Dans l’application Claude, Bobine utilise ton compte après ton accord. Sur ton propre site, tu colles une clé API : elle reste dans ton navigateur.</p>
+          </article>
+          <article>
+            <p class="eyebrow">Sans IA</p>
+            <h3>Un brouillon immédiat pour chaque bloc</h3>
+            <p>Le réalisateur local repère les chiffres, les listes, les comparaisons et les questions, et choisit une mise en scène. C’est instantané, hors ligne, et suffisant pour une vidéo de texte animé.</p>
+            <p class="note">Tu peux commencer ainsi et brancher Claude plus tard : seuls les blocs que tu régénères changent.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="bloc-section alt" id="questions">
+      <div class="wrap wrap-etroit">
+        <h2>Questions fréquentes.</h2>
+        <details>
+          <summary>Mes fichiers sont-ils envoyés quelque part ?</summary>
+          <p>Non. Ta voix, tes images et ta vidéo restent dans ton navigateur : le découpage, le rendu et l’export s’y font entièrement. Si tu connectes Claude, seuls des textes lui sont envoyés (le script du bloc et ta description).</p>
+        </details>
+        <details>
+          <summary>Faut-il un compte ou un abonnement ?</summary>
+          <p>Pas pour Bobine. Les animations sur mesure demandent Claude : ton compte Claude dans l’application, ou une clé API sur un site autonome. Chaque génération compte alors dans ton usage Claude.</p>
+        </details>
+        <details>
+          <summary>Que vaut le résultat sans Claude ?</summary>
+          <p>Un montage propre en texte animé : mots forts, compteurs, listes, comparaisons, graphiques simples. Ce n’est pas du sur-mesure, et le studio l’indique sur chaque bloc.</p>
+        </details>
+        <details>
+          <summary>Sur quels navigateurs l’export fonctionne-t-il ?</summary>
+          <p>L’export rapide en MP4 demande un navigateur récent (Chrome, Edge, Firefox, Safari à jour). Sinon, Bobine enregistre la vidéo en temps réel, au format que le navigateur propose.</p>
+        </details>
+        <details>
+          <summary>Bobine gère-t-il la face caméra ou la transcription ?</summary>
+          <p>Pas encore. Cette version monte des vidéos tout en animation, à partir d’un script que tu écris. La découpe de la voix se cale sur tes pauses, pas sur une transcription.</p>
+        </details>
+        <details>
+          <summary>À qui appartient la vidéo ?</summary>
+          <p>À toi : ton script, ta voix et le fichier exporté. Bobine n’en garde aucune copie.</p>
+        </details>
+      </div>
+    </section>
+
+    <section class="final">
+      <div class="wrap">
+        <h2>Monte ta prochaine vidéo maintenant.</h2>
+        <p>Le studio s’ouvre sur un exemple : remplace son script par le tien.</p>
+        <a class="btn btn-primary btn-lg" href="#studio">Ouvrir le studio</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pied">
+    <div class="wrap pied-in">
+      <span class="logo"><svg class="logo-mark" aria-hidden="true"><use href="#i-reel"/></svg><span>Bobine</span></span>
+      <span>Tout se passe dans ton navigateur.</span>
+    </div>
+  </footer>
+</div>
+
+<!-- ======================= STUDIO ======================= -->
+<div id="vue-studio" class="vue studio" hidden>
+  <header class="st-bar">
+    <a class="logo" href="#accueil" aria-label="Bobine, retour à l’accueil"><svg class="logo-mark" aria-hidden="true"><use href="#i-reel"/></svg><span>Bobine</span></a>
+    <label class="st-nom"><span class="vh">Nom du projet</span><input id="p-nom" type="text" maxlength="80" autocomplete="off" spellcheck="false"></label>
+    <span class="st-save" id="p-save" aria-live="polite"></span>
+    <div class="st-bar-fin">
+      <button class="chip" id="ia-chip" type="button"><i class="chip-dot"></i><span id="ia-chip-txt">Brouillons locaux</span></button>
+      <button class="btn btn-primary" id="btn-export" type="button"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Exporter</button>
+    </div>
+  </header>
+
+  <div class="st-main">
+    <section class="st-blocs" aria-label="Blocs du script">
+      <div class="st-outils">
+        <button class="btn btn-soft" id="btn-script" type="button"><svg class="ic" aria-hidden="true"><use href="#i-text"/></svg>Script</button>
+        <button class="btn btn-soft" id="btn-voix" type="button"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Voix</button>
+        <button class="btn btn-soft" id="btn-images" type="button"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Images</button>
+        <button class="btn btn-soft" id="btn-tout" type="button"><svg class="ic" aria-hidden="true"><use href="#i-wand"/></svg><span id="btn-tout-txt">Tout générer</span></button>
+      </div>
+      <p class="st-avis" id="st-avis" hidden></p>
+      <ol class="blocs" id="blocs"></ol>
+      <button class="btn btn-dashed" id="btn-ajout" type="button"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Ajouter un bloc</button>
+    </section>
+
+    <section class="st-scene" aria-label="Aperçu">
+      <div class="st-reglages">
+        <div class="seg" role="group" aria-label="Format">
+          <button type="button" data-format="16:9" title="Paysage : YouTube, présentation">16:9</button>
+          <button type="button" data-format="9:16" title="Vertical : Shorts, Reels, TikTok">9:16</button>
+          <button type="button" data-format="1:1" title="Carré">1:1</button>
+        </div>
+        <label class="champ-ligne"><span>Palette</span><select id="p-theme"></select></label>
+        <label class="champ-ligne"><span>Transition</span>
+          <select id="p-transition">
+            <option value="cut">Coupe franche</option>
+            <option value="fade">Fondu</option>
+            <option value="slide">Glissé</option>
+          </select>
+        </label>
+        <label class="bascule"><input type="checkbox" id="p-captions"><span>Sous-titres</span></label>
+      </div>
+      <div class="ecran-zone" id="ecran-zone">
+        <div class="ecran" id="ecran"><canvas id="scene-canvas" width="960" height="540" role="img" aria-label="Aperçu de la vidéo"></canvas></div>
+      </div>
+      <div class="transport">
+        <button class="rond" id="t-prev" type="button" aria-label="Bloc précédent"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg></button>
+        <button class="rond rond-lg" id="t-play" type="button" aria-label="Lire"><svg class="ic" aria-hidden="true"><use id="t-play-ic" href="#i-play"/></svg></button>
+        <button class="rond" id="t-next" type="button" aria-label="Bloc suivant"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg></button>
+        <span class="tc" id="t-tc">00:00.0 / 00:00.0</span>
+        <span class="transport-info" id="t-info"></span>
+      </div>
+    </section>
+  </div>
+
+  <section class="st-timeline" aria-label="Timeline">
+    <div class="tl" id="tl">
+      <div class="tl-regle" id="tl-regle"></div>
+      <div class="tl-piste" id="tl-piste"></div>
+      <canvas class="tl-onde" id="tl-onde" height="44"></canvas>
+      <div class="tl-tete" id="tl-tete"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= DIALOGUES ======================= -->
+<dialog class="dlg" id="dlg-script" aria-labelledby="dlg-script-t">
+  <form method="dialog" class="dlg-in">
+    <header><h2 id="dlg-script-t">Ton script</h2><button class="rond rond-nu" type="submit" value="annuler" aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="dlg-aide">Colle ou écris ton texte. Bobine le découpe en blocs d’une ou deux phrases ; une ligne vide force une coupure.</p>
+    <textarea id="script-txt" rows="12" placeholder="Écris ici ce que dit ta voix off…" spellcheck="true"></textarea>
+    <p class="dlg-compte" id="script-compte"></p>
+    <footer>
+      <span class="dlg-alerte" id="script-alerte" hidden></span>
+      <button class="btn btn-ghost" type="submit" value="annuler">Annuler</button>
+      <button class="btn btn-primary" type="button" id="script-ok">Découper en blocs</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="dlg-voix" aria-labelledby="dlg-voix-t">
+  <div class="dlg-in">
+    <header><h2 id="dlg-voix-t">Ta voix</h2><button class="rond rond-nu" type="button" data-fermer aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div id="voix-choix">
+      <p class="dlg-aide">Lis ton script d’une traite, en marquant une pause entre les phrases : Bobine s’en sert pour retrouver les blocs.</p>
+      <div class="voix-actions">
+        <label class="btn btn-primary" for="voix-fichier"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Importer un fichier audio</label>
+        <input class="vh" type="file" id="voix-fichier" accept="audio/*,.mp3,.wav,.m4a,.ogg,.webm">
+        <button class="btn btn-soft" type="button" id="voix-rec"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg>Enregistrer avec le micro</button>
+      </div>
+      <p class="dlg-note" id="voix-rec-note" hidden>Le micro n’est pas accessible dans cette vue. Enregistre-toi avec le dictaphone de ton téléphone ou de ton ordinateur, puis importe le fichier.</p>
+      <button class="btn btn-ghost btn-danger" type="button" id="voix-retirer" hidden>Retirer la voix du projet</button>
+    </div>
+    <div id="voix-enreg" hidden>
+      <div class="prompteur" id="prompteur"></div>
+      <div class="rec-ligne">
+        <span class="rec-point" aria-hidden="true"></span><span class="tc" id="rec-tc">00:00.0</span>
+        <span class="niveau" aria-hidden="true"><i id="rec-niveau"></i></span>
+        <button class="btn btn-primary" type="button" id="rec-stop"><svg class="ic" aria-hidden="true"><use href="#i-stop"/></svg>Terminer</button>
+      </div>
+    </div>
+    <div id="voix-analyse" hidden>
+      <canvas class="voix-onde" id="voix-onde" width="800" height="90" role="img" aria-label="Forme d’onde de la voix, silences repérés"></canvas>
+      <dl class="voix-bilan">
+        <div><dt>Enregistré</dt><dd id="v-orig">—</dd></div>
+        <div><dt>Gardé</dt><dd id="v-garde">—</dd></div>
+        <div><dt>Pauses raccourcies</dt><dd id="v-pauses">—</dd></div>
+      </dl>
+      <div class="voix-reglages">
+        <label class="champ"><span>Sensibilité de coupe</span><input type="range" id="v-sens" min="0" max="1" step="0.05" value="0.5"><small>À gauche : seuls les vrais silences. À droite : les respirations aussi.</small></label>
+        <label class="champ"><span>Pause gardée entre deux phrases</span>
+          <select id="v-pause">
+            <option value="0.12">0,12 s — très serré</option>
+            <option value="0.25" selected>0,25 s — naturel</option>
+            <option value="0.45">0,45 s — posé</option>
+            <option value="99">Garder les silences</option>
+          </select>
+        </label>
+      </div>
+      <footer>
+        <button class="btn btn-ghost" type="button" id="voix-autre">Choisir un autre fichier</button>
+        <button class="btn btn-primary" type="button" id="voix-ok">Répartir sur les blocs</button>
+      </footer>
+    </div>
+    <p class="dlg-etat" id="voix-etat" hidden></p>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlg-images" aria-labelledby="dlg-images-t">
+  <div class="dlg-in">
+    <header><h2 id="dlg-images-t">Tes images</h2><button class="rond rond-nu" type="button" data-fermer aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="dlg-aide">Ajoute un logo, une capture, une photo. Cite-la dans la description d’un bloc par son nom, précédé de @ : Claude la placera dans la scène.</p>
+    <ul class="images" id="images-liste"></ul>
+    <p class="dlg-note" id="images-vide">Aucune image pour l’instant.</p>
+    <footer>
+      <label class="btn btn-primary" for="images-fichier"><svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg>Ajouter des images</label>
+      <input class="vh" type="file" id="images-fichier" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple>
+    </footer>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlg-ia" aria-labelledby="dlg-ia-t">
+  <div class="dlg-in">
+    <header><h2 id="dlg-ia-t">Animations par Claude</h2><button class="rond rond-nu" type="button" data-fermer aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <p class="dlg-etat-ia" id="ia-etat"></p>
+    <div id="ia-app" hidden>
+      <p class="dlg-aide">Bobine demande les scènes à Claude avec ton compte. À la première génération, Claude te demande ton accord ; chaque scène compte ensuite dans ton usage habituel.</p>
+    </div>
+    <div id="ia-absent" hidden>
+      <p class="dlg-aide">Claude n’est pas disponible dans cette vue. Bobine utilise le réalisateur local : chaque bloc reçoit un brouillon en texte animé, que tu peux ajuster et exporter.</p>
+    </div>
+    <form id="ia-cle" hidden>
+      <p class="dlg-aide">Colle une clé API Anthropic pour que Claude compose les scènes. Sans clé, Bobine garde les brouillons du réalisateur local.</p>
+      <label class="champ"><span>Clé API</span><input type="password" id="ia-cle-val" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"></label>
+      <label class="champ"><span>Modèle</span><select id="ia-modele"></select></label>
+      <p class="dlg-note">La clé est gardée dans ce navigateur et n’est envoyée qu’à l’API d’Anthropic. Ne l’enregistre pas sur un ordinateur partagé. Si Claude décline une demande, l’API la rejoue automatiquement sur un modèle de repli.</p>
+      <footer>
+        <button class="btn btn-ghost btn-danger" type="button" id="ia-oublier">Oublier la clé</button>
+        <button class="btn btn-primary" type="submit">Enregistrer</button>
+      </footer>
+    </form>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dlg-export" aria-labelledby="dlg-export-t">
+  <div class="dlg-in">
+    <header><h2 id="dlg-export-t">Exporter la vidéo</h2><button class="rond rond-nu" type="button" data-fermer aria-label="Fermer"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></header>
+    <div id="ex-reglages">
+      <fieldset class="choix">
+        <legend>Définition</legend>
+        <label><input type="radio" name="ex-q" value="720"><span>720p<small>léger, rapide</small></span></label>
+        <label><input type="radio" name="ex-q" value="1080" checked><span>1080p<small>le bon choix par défaut</small></span></label>
+        <label><input type="radio" name="ex-q" value="2160"><span>4K<small>plus long à encoder</small></span></label>
+      </fieldset>
+      <fieldset class="choix">
+        <legend>Images par seconde</legend>
+        <label><input type="radio" name="ex-fps" value="30" checked><span>30<small>standard</small></span></label>
+        <label><input type="radio" name="ex-fps" value="60"><span>60<small>mouvements plus fluides</small></span></label>
+      </fieldset>
+      <p class="dlg-note" id="ex-resume"></p>
+      <footer><button class="btn btn-primary" type="button" id="ex-go">Lancer l’export</button></footer>
+    </div>
+    <div id="ex-cours" hidden>
+      <p class="ex-pct tc" id="ex-pct">0 %</p>
+      <div class="barre" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="ex-barre"><i id="ex-barre-i"></i></div>
+      <p class="dlg-note" id="ex-phase">Encodage des images…</p>
+      <footer><button class="btn btn-ghost" type="button" id="ex-stop">Annuler l’export</button></footer>
+    </div>
+    <div id="ex-fini" hidden>
+      <video id="ex-video" controls playsinline hidden></video>
+      <p class="ex-ok"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span id="ex-ok-txt"></span></p>
+      <p class="dlg-note" id="ex-fini-note"></p>
+      <footer>
+        <button class="btn btn-ghost" type="button" id="ex-encore">Changer les réglages</button>
+        <button class="btn btn-primary" type="button" id="ex-save"><svg class="ic" aria-hidden="true"><use href="#i-export"/></svg>Enregistrer la vidéo</button>
+      </footer>
+    </div>
+  </div>
+</dialog>
+
+<div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+<script src="vendor/mediabunny.bobine.min.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/director.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/exporter.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
