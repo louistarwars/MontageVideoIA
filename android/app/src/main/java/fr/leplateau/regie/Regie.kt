@@ -137,6 +137,7 @@ class Regie(
             }
             Motif.DEPENSE -> { reglages.changer { it.copy(alerteDepense = true) }; humain.prevenir("Arrêt : usage payant détecté", i.detail.ifEmpty { "Claude Code allait consommer des crédits payants. J'ai tout coupé. Désactive « Usage credits » sur claude.ai, puis réactive-moi dans les réglages." }, "depense") }
             Motif.ECHEC -> {
+                sessions().dire(s, "action", "Je m'arrête là : ${i.detail.take(300)}")
                 if (modele == "opus" && (s.fin?.tours ?: 0) <= 1 && Regex("model|opus", RegexOption.IGNORE_CASE).containsMatchIn(i.detail)) { reglages.changer { it.copy(opusIndisponibleJusqua = t + H(24 * 7)) }; return session(role, v, coms) }
                 val n = r.echecsCerveau + 1; reglages.changer { it.copy(echecsCerveau = n, cerveauPasAvant = t + minOf(H(6), 5 * 60_000L shl minOf(n, 7))) }
                 if (n == 3 || n == 8) humain.prevenir("Je n'arrive pas à réfléchir", "${i.detail}. Ouvre l'assistant d'installation pour voir ce qui bloque.", "cerveau")

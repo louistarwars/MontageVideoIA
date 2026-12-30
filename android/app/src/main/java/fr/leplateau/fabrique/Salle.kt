@@ -33,8 +33,14 @@ class Salle(private val ctx: Context) {
     private val main = Handler(fil.looper)
 
     suspend fun <T> avec(w: Int, h: Int, bloc: suspend Poste.() -> T): T = verrou.withLock {
+        try { ouvrir(w, h, bloc) } catch (e: PlantageRendu) {
+            android.util.Log.w("plateau", "affichage relancé : ${e.message}"); System.gc(); delay(4000); ouvrir(w, h, bloc)
+        }
+    }
+
+    private suspend fun <T> ouvrir(w: Int, h: Int, bloc: suspend Poste.() -> T): T {
         val poste = withContext(Dispatchers.Main) { Poste(w, h) }
-        try {
+        return try {
             withTimeoutOrNull(120_000) { poste.pret.await() } ?: throw ErreurRendu("la salle de rendu ne s'ouvre pas")
             poste.bloc()
         } finally { withContext(NonCancellable + Dispatchers.Main) { poste.fermer() } }
@@ -83,7 +89,7 @@ class Salle(private val ctx: Context) {
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse =
                     assets.shouldInterceptRequest(r.url) ?: WebResourceResponse("text/plain", "utf-8", 403, "interdit", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = true
-                override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { echouer("le moteur d'affichage a planté (mémoire ?)"); return true }
+                override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { echouer(PlantageRendu("le moteur d'affichage a planté, sans doute faute de mémoire")); return true }
             }
             webChromeClient = object : WebChromeClient() {
                 override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (fr.leplateau.BuildConfig.DEBUG) android.util.Log.d("plateau-scene", "${m.message()} (${m.lineNumber()})"); return true }
@@ -92,7 +98,8 @@ class Salle(private val ctx: Context) {
             addJavascriptInterface(Pont(), "Regie")
         }
 
-        private fun echouer(m: String) { val e = ErreurRendu(m); pret.completeExceptionally(e); attentes.values.forEach { it.completeExceptionally(e) } }
+        @Volatile private var panne: ErreurRendu? = null
+        private fun echouer(e: ErreurRendu) { panne = e; pret.completeExceptionally(e); attentes.values.forEach { it.completeExceptionally(e) } }
 
         inner class Pont {
             @JavascriptInterface fun message(s: String) {
@@ -106,7 +113,7 @@ class Salle(private val ctx: Context) {
         }
 
         suspend fun executer(nom: String, args: JsonObject, delaiMs: Long = 60_000): JsonObject {
-            val id = "c${n.incrementAndGet()}-${System.nanoTime()}"; val d = CompletableDeferred<JsonObject>(); attentes[id] = d
+            val id = "c${n.incrementAndGet()}-${System.nanoTime()}"; val d = CompletableDeferred<JsonObject>(); attentes[id] = d; panne?.let { throw it }
             withContext(Dispatchers.Main) { web.evaluateJavascript("Moteur.executer('$id','$nom',${args.toString().replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")})", null) }
             return try { withTimeout(delaiMs) { d.await() } } catch (e: TimeoutCancellationException) { throw ErreurRendu("trop lent : « $nom » n'a pas répondu en ${delaiMs / 1000} s (boucle infinie ou scène trop lourde)") } finally { attentes.remove(id) }
         }

@@ -71,6 +71,8 @@ interface Fabrique {
     suspend fun monter(p: Projet, dossier: File, musique: String, sortie: File, avance: (Float) -> Unit): Controle
 }
 
-class ErreurRendu(m: String) : Exception(m)
+open class ErreurRendu(m: String) : Exception(m)
+/** Le processus d'affichage est mort (mémoire, le plus souvent) : la scène n'y est pour rien. */
+class PlantageRendu(m: String) : ErreurRendu(m)
 /** Scènes encodées par deux moteurs aux réglages différents : il faut tout refaire avec un seul. */
 class MoteursMelanges : Exception("scènes encodées avec des réglages différents")

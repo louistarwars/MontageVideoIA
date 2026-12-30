@@ -23,7 +23,7 @@ class EssaiRendu : Instrumentation() {
         val res = Bundle(); var ok = true
         fun noter(nom: String, bloc: () -> String) { val t = SystemClock.elapsedRealtime(); val r = try { "OK " + bloc() } catch (e: Throwable) { ok = false; "ÉCHEC ${e.javaClass.simpleName} : ${e.message}" }
             res.putString(nom, "$r (${(SystemClock.elapsedRealtime() - t) / 1000} s)"); sendStatus(0, Bundle().apply { putString(nom, res.getString(nom)) }) }
-        val n = args.getString("images")?.toInt() ?: 30; val w = args.getString("largeur")?.toInt() ?: 640; val h = w * 9 / 16; val moteurs = (args.getString("moteurs") ?: "A,B").split(',')
+        val n = args.getString("images")?.toInt() ?: 30; val w = args.getString("largeur")?.toInt() ?: 640; val h = w * 9 / 16; val moteurs = (args.getString("moteurs") ?: "A,B").split(',').filter { it.isNotEmpty() }
         val c = targetContext; val f = FabriqueAndroid(c); val d = File(c.filesDir, "essai").apply { deleteRecursively(); mkdirs() }
         fun lire(x: String) = c.assets.open("demo/$x.js").bufferedReader().use { it.readText() }
         val id = Identite(codeAvatar = lire("avatar"))
@@ -31,6 +31,7 @@ class EssaiRendu : Instrumentation() {
         for (m in moteurs) noter("moteur$m") { runBlocking {
             val dd = File(d, m); p.scenes.forEach { f.rendreScene(p, it, dd, m) {} }
             val k = f.monter(p, dd, """{"ambiance":"curieux","tempo":92,"graine":11}""", File(d, "essai-$m.mp4")) {}; check(k.ok) { k.remarques.joinToString() }; "${k.dureeMs} ms, ${File(d, "essai-$m.mp4").length()} octets" } }
+        args.getString("apercus")?.split(',')?.forEach { x -> noter("apercu $x") { runBlocking { val r = f.planches(Projet(1920, 1080, listOf(ScenePrete(1, x, lire(x), 150, listOf(PhraseCalee("Bonjour.", 0, 4000, null)), emptyList())), id), listOf(1 to 2.0)); "${r.images.size} planche, ${r.problemes}" } } }
         // Une scène malveillante qui récupère quand même « window » ne doit joindre personne.
         if (args.getString("isolement") != "non") noter("isolement") { ServerSocket(0).use { s -> val vues = AtomicInteger(); thread(isDaemon = true) { runCatching { while (true) { s.accept().close(); vues.incrementAndGet() } } }
             val u = "http://127.0.0.1:${s.localPort}/"
