@@ -24,8 +24,8 @@ object FluxClaude {
                 (m?.get("content") as? JsonArray)?.forEach { b ->
                     val c = b as? JsonObject ?: return@forEach
                     when (c.txt("type")) {
-                        "text" -> c.txt("text")?.trim()?.takeIf { it.isNotEmpty() }?.let { out += Evenement.Pensee(it) }
-                        "thinking" -> c.txt("thinking")?.trim()?.takeIf { it.isNotEmpty() }?.let { out += Evenement.Pensee(it) }
+                        "text" -> c.txt("text")?.trim()?.takeIf { it.isNotEmpty() }?.let { out += if (it.startsWith("API Error")) Evenement.Diagnostic(it) else Evenement.Pensee(it) }
+                        // Les blocs de raisonnement interne ne sont ni lus ni affichés : seul compte ce qu'elle écrit pour être lu.
                         "tool_use" -> out += Evenement.Action(c.txt("name").orEmpty().removePrefix("mcp__plateau__"), c.obj("input") ?: JsonObject(emptyMap()))
                     }
                 }

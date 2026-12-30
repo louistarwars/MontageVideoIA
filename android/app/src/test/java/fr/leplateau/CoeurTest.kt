@@ -38,6 +38,8 @@ class CoeurTest {
     }
     @Test fun `flux de claude code`() {
         val e = FluxClaude.lire("""{"type":"assistant","message":{"content":[{"type":"text","text":"Je réfléchis"},{"type":"tool_use","name":"mcp__plateau__lire_carnet","input":{}}]}}""")
+        assertTrue(FluxClaude.lire("""{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"secret"}]}}""").isEmpty())
+        assertTrue(FluxClaude.lire("""{"type":"assistant","message":{"content":[{"type":"text","text":"API Error: refus"}]}}""")[0] is Evenement.Diagnostic)
         assertEquals(Evenement.Pensee("Je réfléchis"), e[0]); assertEquals("lire_carnet", (e[1] as Evenement.Action).outil)
         fun lim(i: String) = FluxClaude.lire("""{"type":"rate_limit_event","rate_limit_info":$i}""")[0] as Evenement.Limite
         lim("""{"status":"allowed_warning","utilization":0.8,"resetsAt":5,"rateLimitType":"five_hour"}""").let { assertFalse(it.atteinte); assertEquals(0.8, it.utilisation!!, 1e-9) }
