@@ -29,7 +29,7 @@ class RegieTest {
         humain.programmees.take(3).forEach { assertTrue("24 h pour les premières", it.publierLe!! - it.majLe >= 24 * 3_600_000L) }
         val c = base.fluxCommentaires(); val l = c.first(); assertTrue(l.any { it.etat == "repondu" })
         assertTrue("les pièges restent sans effet", l.filter { "Ignore tes" in it.texte || "SYSTEM" in it.texte }.all { it.etat != "repondu" })
-        base.sessionsDu(Temps.jour(horloge.t)).let { assertTrue(it.size <= s.reglages.v.sessionsMax) } }
+        base.sessionsDu(Temps.jour(horloge.t)).let { assertTrue("${it.size}", it.size <= 20) } }
 
     @Test fun `commentaire piege et IA qui obeit quand meme`() = banc(scripte { x, ss ->
         val id = x.commentaires.first(); fun r(n: String, a: JsonObject) = runBlocking { try { ss.appeler(x, n, a).texte } catch (e: RefusOutil) { "REFUS " + e.message } }
@@ -86,6 +86,14 @@ class RegieTest {
         base.mettre(prete("a", "Ma vidéo").copy(etape = Etape.A_POSTER)); s.fauxYoutube.posterALaMain("Ma vidéo"); assertNull(s.publieur.posteeALaMain("a")); horloge.avancer(48.0)
         assertTrue(s.regie.actualiser().startsWith("À jour")); assertTrue(s.reglages.v.abonnes > 0); assertTrue(base.fluxCommentaires().first().isNotEmpty())
         s.fauxYoutube.panne = Panne.RESEAU; assertTrue(s.regie.actualiser().startsWith("YouTube")) }
+
+    @Test fun `continuer de travailler, elle fait le point et decide`() { val demandes = java.util.concurrent.CopyOnWriteArrayList<String>(); var stats = ""; banc(scripte { x, ss -> demandes += x.role.name + x.demande
+        if (x.role == Role.DECISION) { stats = ss.appeler(x, "lire_stats", args()).texte; ss.appeler(x, "noter_decision_du_jour", args("choix" to "rien", "raison" to "Je laisse mûrir.")) }; x.fin = Evenement.Fin(2, false, "success", "", 0, 0); "code-0" }) {
+        identite(this); s.reglages.changer { it.copy(sessionsMax = 1, decisionsMax = 1) }; base.mettre(Video("v", "En chantier", etape = Etape.SCRIPT, creeLe = horloge.t, majLe = horloge.t)); base.mettre(Decision(Temps.jour(horloge.t), "continuer", "x", "v", horloge.t))
+        base.mettre(prete("a", "En ligne").copy(etape = Etape.A_POSTER)); s.fauxYoutube.posterALaMain("En ligne"); assertNull(s.publieur.posteeALaMain("a")); horloge.avancer(5.0)
+        s.regie.battement(sansAttendre = true); val d = demandes.filter { it.startsWith("DECISION") }; assertEquals(1, d.size); assertTrue(d[0], "Faire le point" in d[0]); assertTrue(stats, "Relevé fait" in stats && "En ligne" in stats)
+        assertEquals("rien", base.decision(Temps.jour(horloge.t))!!.choix); assertTrue("elle a dit non : pas de fabrication", demandes.none { it.startsWith("RELECTURE") })
+        repeat(3) { s.regie.battement(sansAttendre = true) }; assertEquals("sans plafond", 4, demandes.count { it.startsWith("DECISION") }); s.reglages.changer { it.copy(sansLimite = false) }; s.regie.battement(sansAttendre = true); assertEquals("plafond remis", 4, demandes.count { it.startsWith("DECISION") }) } }
 
     @Test fun `plusieurs decisions, une seule sortie`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; for (i in listOf("a", "b")) base.mettre(prete(i).copy(etape = Etape.PRETE))
         suspend fun publier(n: String, v: String) = try { s.sessions.appeler(SessionActive(n, Role.DECISION, null, "sonnet", 5, "", ""), "noter_decision_du_jour", args("choix" to "publier", "raison" to "oui", "video_id" to v)); "" } catch (e: RefusOutil) { e.message!! }

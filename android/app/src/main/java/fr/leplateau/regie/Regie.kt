@@ -20,6 +20,8 @@ class Regie(
     private val humain: Humain, private val tel: Telephone, private val horloge: Horloge,
 ) {
     val activite = MutableStateFlow<Activite?>(null)
+    // Quand l'IA demande ses chiffres, on va les chercher au lieu de lui resservir les anciens.
+    init { outillage.rafraichir = { if (t - r.derniereStats > H(1) / 12) youtube { observer() } } }
     private val verrou = Mutex()
     @Volatile private var travail: Job? = null
     private val t get() = horloge.maintenant()
@@ -83,21 +85,21 @@ class Regie(
 
     // ---------- Claude ----------
     private fun cerveauLibre(): Boolean = !r.alerteDepense && t >= r.limiteJusqua && t >= r.cerveauPasAvant
-    private suspend fun resteDuJour(): Int { val s = base.sessionsDu(Temps.jour(t)).filter { it.role != Role.ESSAI.name && it.role != Role.NAISSANCE.name }; return if (s.sumOf { it.tours } >= r.toursMax) 0 else r.sessionsMax - s.size }
+    private suspend fun resteDuJour(): Int { if (r.sansLimite) return Int.MAX_VALUE; val s = base.sessionsDu(Temps.jour(t)).filter { it.role != Role.ESSAI.name && it.role != Role.NAISSANCE.name }; return if (s.sumOf { it.tours } >= r.toursMax) 0 else r.sessionsMax - s.size }
 
     /** Une nouvelle décision dès que le travail précédent est fini, sinon trois heures plus tard. */
     private suspend fun peutDecider(jour: String): Boolean {
+        if (maintenant) return true // l'humain propose de continuer : elle fait le point, puis tranche, même au milieu d'une vidéo
         val d = base.decision(jour) ?: return true
         val v = if (d.choix == "commencer" || d.choix == "continuer") d.videoId?.let { base.video(it) } else null
         val coincee = v != null && v.echecs >= 3 && v.prochainEssai > t
         if (v != null && !coincee && (v.etape == Etape.IDEE || v.etape.enFabrication)) return false
-        if (maintenant) return true
         return base.nombreDecisions(jour) < r.decisionsMax && (v != null && !coincee || t - d.ts >= H(3))
     }
 
     private suspend fun intelligence() {
         if (r.identite == null || !r.identiteConfirmee) return
-        if (t - r.derniereStats > H(1)) youtube { observer() }
+        if (maintenant || t - r.derniereStats > H(1)) youtube { observer() }
         communaute()
         val d = Temps.date(t)
         if (!cerveauLibre()) return
@@ -105,7 +107,7 @@ class Regie(
         val semaine = "${d.get(java.time.temporal.IsoFields.WEEK_BASED_YEAR)}-${d.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
         if (d.dayOfWeek.value == r.jourBilan && d.hour >= r.heureTravail && r.dernierBilan != semaine && base.mesures().isNotEmpty() && resteDuJour() > 1) if (session(Role.BILAN, null)?.motif == Motif.FINI) reglages.changer { it.copy(dernierBilan = semaine) }
         if ((maintenant || d.hour >= r.heureTravail) && peutDecider(jour) && cerveauLibre() && resteDuJour() > 0) {
-            val avant = base.nombreDecisions(jour); val i = session(Role.DECISION, null)
+            val avant = base.nombreDecisions(jour); val i = try { demandes.point = maintenant; session(Role.DECISION, null) } finally { demandes.point = false }
             if (base.nombreDecisions(jour) == avant && i?.motif == Motif.FINI) base.mettre(Decision(outillage.cleDecision(jour), "rien", "Je n'ai pas tranché cette fois.", null, t))
         }
         val dec = base.decision(jour) ?: return

@@ -61,7 +61,7 @@ object Catalogue {
         o("modifier_video", "Fixe ou corrige le titre, la description et les mots-clés. Les sources et la mention IA sont ajoutées par l'app.") { t("video_id", "Identifiant de la vidéo"); t("titre", "100 caractères max, honnête", false); t("description", "Description", false); t("mots_cles", "Séparés par des virgules", false) },
         o("gerer_playlists", "Range une vidéo dans une playlist (créée si besoin).") { t("video_id", "Identifiant de la vidéo"); t("playlist", "Nom de la playlist") },
         o("modifier_chaine", "Change la description, les mots-clés ou la bannière de la chaîne.") { t("description", "1000 caractères max ; reste claire sur le fait que tu es une IA", false); t("mots_cles", "Séparés par des virgules", false); t("code_banniere", "JavaScript avec function render(ctx, t, B), 2560×1440", false) },
-        o("lire_stats", "Résumé des chiffres de la chaîne et de chaque vidéo publiée."),
+        o("lire_stats", "Chiffres à jour de la chaîne et de chaque vidéo publiée, relevés sur YouTube au moment où tu les demandes."),
         o("preparer_post", "Prépare un post pour l'onglet communauté. Ton humain le publie en deux gestes.") { t("texte", "Texte du post"); t("code_image", "JavaScript avec function render(ctx, t, B), 1080×1080 (facultatif)", false) },
         o("prevenir_mon_humain", "Envoie une notification à ton humain. À réserver à ce qui compte vraiment.") { t("message", "Message court") },
         o("repondre", "Répond à un commentaire de cette session.") { t("commentaire_id", "Identifiant reçu"); t("texte", "Ta réponse, sans lien, 500 caractères max") },

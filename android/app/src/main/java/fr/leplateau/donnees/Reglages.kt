@@ -55,7 +55,8 @@ data class Etat(
     val cerveauDemo: Boolean = false,
     val modele: String = "sonnet", val modeleCommentaires: String = "haiku", val modeleScripts: String = "opus",
     val heureTravail: Int = 1, val dureeTravail: Int = 6, val heuresCommunaute: List<Int> = listOf(12, 19), val jourBilan: Int = 7,
-    val decisionsMax: Int = 5, val sessionsMax: Int = 8, val toursMax: Int = 160,
+    /** Sans plafond quotidien : seule la limite du forfait l'arrête, jamais un usage payant. */
+    val sansLimite: Boolean = true, val decisionsMax: Int = 5, val sessionsMax: Int = 8, val toursMax: Int = 160,
     val rendreEnCharge: Boolean = true, val moteur: String = "auto",
     val postsInsert: Boolean = false,
     val limiteJusqua: Long = 0, val limiteType: String = "", val utilisation: Double = -1.0, val opusIndisponibleJusqua: Long = 0,

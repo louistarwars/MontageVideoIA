@@ -43,7 +43,7 @@ class Outillage(
         "dessiner_banniere" -> banniere(a.exiger("code", 40_000)).also { reglages.changer { e -> e.copy(identite = identite.copy(codeBanniere = a.txt("code")!!)) } }
         "lire_carnet" -> ResultatOutil(a.txt("page")?.takeIf { it.isNotBlank() }?.let { p -> base.page(cle(p))?.contenu ?: "Page vide." } ?: carnet(1500))
         "ecrire_carnet" -> { val p = cle(a.exiger("page", 40)); base.mettre(Page(p, a.exiger("contenu", 6000), t)); ResultatOutil("Page « $p » enregistrée.") }
-        "lire_stats" -> ResultatOutil(stats())
+        "lire_stats" -> { rafraichir(); ResultatOutil(stats()) }
         "creer_projet_video" -> creerProjet(a)
         "noter_decision_du_jour" -> decision(s, a)
         "programmer_publication" -> { envoyerVideo(videoDe(s, a)); ResultatOutil("C'est parti : la vidéo sera envoyée en privé, puis programmée. Ton humain a un délai pour l'annuler.") }
@@ -122,6 +122,7 @@ class Outillage(
         val v = Video("v" + Reglages.aleatoire(4), titre, a.exiger("promesse", 600), nouv, a.txt("format").takeIf { it == "9:16" } ?: "16:9", creeLe = t, majLe = t); base.mettre(v)
         return ResultatOutil("Projet créé : video_id=${v.id}")
     }
+    @Volatile var rafraichir: suspend () -> Unit = {}
     @Volatile private var aDecide = ""
     /** Clé de la prochaine décision du jour. */
     suspend fun cleDecision(j: String): String { val n = base.nombreDecisions(j); return if (n == 0) j else "%s#%02d".format(j, n + 1) }
@@ -237,7 +238,9 @@ class Outillage(
         val l = m.mapNotNull { (id, x) -> val v = vs[id] ?: return@mapNotNull null; val f = x.last(); val avant = x.dropLast(1).lastOrNull()
             "- « ${v.titre} » (${v.format}, ${v.dureeMs / 1000} s, sortie ${v.publieeLe?.let { Temps.jour(it) } ?: "?"}) : ${f.vues} vues" + (avant?.let { " (+${f.vues - it.vues} depuis ${it.jour})" } ?: "") + ", ${f.jaimes} j'aime, ${f.commentaires} commentaires" + (if (f.retention > 0) ", regardée à ${f.retention.toInt()} % en moyenne (${f.dureeMoyenneS.toInt()} s), ${f.abonnes} abonnés gagnés" else "") }
         val n = reglages.v.abonnes; val million = if (n >= 0) "Abonnés : $n. Il en manque ${maxOf(0, MILLION - n)} pour le million." else "Abonnés : pas encore de relevé. Objectif : un million."
-        return million + "\n" + if (l.isEmpty()) "Pas encore de chiffres : aucune vidéo publiée." else l.joinToString("\n")
+        val quand = reglages.v.derniereStats.takeIf { it > 0 }?.let { "\nRelevé fait ${Temps.court(it)}." }.orEmpty()
+        val forfait = reglages.v.utilisation.takeIf { it >= 0 }?.let { "\nForfait partagé avec ton humain : ${(it * 100).toInt()} % déjà utilisés au dernier relevé." }.orEmpty()
+        return million + quand + forfait + "\n" + if (l.isEmpty()) "Pas encore de chiffres : aucune vidéo publiée." else l.joinToString("\n")
     }
     suspend fun carnet(parPage: Int): String {
         val pages = base.pages().joinToString("\n\n") { p -> "### ${p.nom}\n" + if (p.contenu.length > parPage) p.contenu.take(parPage) + "\n[… suite avec lire_carnet page=${p.nom}]" else p.contenu }
