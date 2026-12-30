@@ -32,8 +32,8 @@ class Studio(
 ) {
     val dossier: File = ctx.filesDir
     private fun lire(n: String) = ctx.assets.open(n).bufferedReader().use { it.readText() }
-    val google = JetonGoogle(ctx)
-    val youtubeReel: YouTube by lazy { vraiYoutube?.invoke(this) ?: YouTubeReel({ google.obtenir(it) }, ::payer) }
+    val google = JetonGoogle(ctx) { reglages.v.compteGoogle }
+    val youtubeReel: YouTube by lazy { vraiYoutube?.invoke(this) ?: YouTubeReel({ google.obtenir(it) }, ::payer, attendue = { reglages.v.compteChaineId }) }
     val youtube: YouTube get() = if (reglages.v.mode == ModeYoutube.SIMULATION) fauxYoutube else youtubeReel
     val termux = PontTermux(ctx)
     val outillage = Outillage(base, reglages, fabrique, dossier, { youtube }, humain, horloge)

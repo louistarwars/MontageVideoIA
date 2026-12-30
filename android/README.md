@@ -94,7 +94,7 @@ Quatre interrupteurs séparés : publier, répondre, masquer, modifier la chaîn
 ### Créer la chaîne
 
 1. Sur [youtube.com](https://www.youtube.com), connecté au compte Google voulu, crée une chaîne. Prends une chaîne **liée directement au compte**, pas un compte de marque : la connexion Android les gère mal.
-2. Vérifie-la par téléphone sur [youtube.com/verify](https://www.youtube.com/verify). Sans ça, pas de miniature personnalisée.
+2. Vérifie-la par téléphone sur [youtube.com/verify](https://www.youtube.com/verify). Sans ça, pas de miniature personnalisée, mais tout le reste marche. Un numéro sert à [deux chaînes par an](https://support.google.com/youtube/answer/171664) au plus.
 
 ### Créer le projet Google
 
@@ -108,7 +108,7 @@ Quatre interrupteurs séparés : publier, répondre, masquer, modifier la chaîn
    - empreinte SHA-1 : `90:C0:7B:AD:AE:62:0E:52:85:82:5A:61:73:EF:00:98:5D:30:12:E5`
 
    L'app affiche ces deux valeurs, prêtes à copier, à l'étape 10. En cas de différence, c'est l'app qui a raison.
-7. Attends quelques minutes, puis appuie sur « Connecter la chaîne » dans l'app. Google affiche « Google n'a pas validé cette application » : c'est normal, l'application est la tienne. Paramètres avancés, Accéder, puis coche toutes les cases.
+7. Attends quelques minutes, puis appuie sur « Connecter la chaîne » dans l'app et choisis le compte Google de la chaîne. Google affiche « Google n'a pas validé cette application » : c'est normal, l'application est la tienne. Paramètres avancés, Accéder, puis coche toutes les cases. L'app te montre ensuite le nom de la chaîne trouvée : réponds oui seulement si c'est la bonne.
 
 ### Les trois modes
 
@@ -147,6 +147,7 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 | L'autorisation Termux est introuvable | Réinstalle Le Plateau après Termux. |
 | Elle s'arrête au milieu de la nuit | Étapes 1 et 7. |
 | « Une clé API est définie » | Dans Ubuntu (`proot-distro login ubuntu`), retire `ANTHROPIC_API_KEY` de `~/.bashrc` et `~/.profile`. |
+| Ce n'est pas la bonne chaîne | Étape 10, « Changer de compte ». Le plus sûr est un compte Google qui n'a que cette chaîne. |
 | Google refuse la connexion | Vérifie le nom du package et le SHA-1, puis attends dix minutes. |
 | La connexion YouTube saute chaque semaine | Le projet est resté en « Testing » : publie-le. |
 | Le rendu échoue ou plante | Mets à jour « Android System WebView » dans le Play Store, puis refais la mesure. |

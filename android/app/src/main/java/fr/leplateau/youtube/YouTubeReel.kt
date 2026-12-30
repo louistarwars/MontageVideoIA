@@ -17,13 +17,29 @@ class YouTubeReel(
     private val api: String = "https://www.googleapis.com/youtube/v3",
     private val envoi: String = "https://www.googleapis.com/upload/youtube/v3",
     private val analytics: String = "https://youtubeanalytics.googleapis.com/v2",
+    /** Chaîne validée par l'humain. Vide : aucune ne l'est encore, rien ne part. Null : pas de contrôle. */
+    private val attendue: () -> String? = { null },
 ) : YouTube {
     private class Rep(val code: Int, val corps: String, val entetes: (String) -> String?)
 
-    private suspend fun appel(methode: String, url: String, cout: Int, type: String? = null, corps: ByteArray? = null, entetes: Map<String, String> = emptyMap(), brut: Boolean = false): Rep {
+    @Volatile private var verifie = ""
+    /** Un compte Google peut avoir plusieurs chaînes : à chaque nouveau jeton, on s'assure que c'est toujours la bonne. */
+    private suspend fun acces(renouveler: Boolean, libre: Boolean): String {
+        val a = attendue() ?: return jeton(renouveler)
+        if (a.isEmpty()) { if (libre) return jeton(renouveler); throw ErreurYoutube(Panne.JETON, "confirme d'abord quelle est la bonne chaîne, dans l'installation, « Connecter YouTube »") }
+        val j = jeton(renouveler); if (verifie == "$a $j") return j
+        payer(1); val r = un("GET", "$api/channels${q("part" to "id,snippet", "mine" to true)}", null, null, emptyMap(), j)
+        if (r.code == 401 && !renouveler) return j // l'appel suivant échouera aussi, et renouvellera le jeton
+        if (r.code >= 300) throw erreur(r)
+        val c = lireObjet(r.corps)?.objets("items")?.firstOrNull()
+        if (c?.txt("id") != a) throw ErreurYoutube(Panne.JETON, "Google a ouvert une autre chaîne (« ${c?.obj("snippet")?.txt("title") ?: "aucune"} ») que celle que tu as validée. Je n'ai touché à rien")
+        verifie = "$a $j"; return j
+    }
+
+    private suspend fun appel(methode: String, url: String, cout: Int, type: String? = null, corps: ByteArray? = null, entetes: Map<String, String> = emptyMap(), brut: Boolean = false, libre: Boolean = false): Rep {
         payer(cout)
         repeat(2) { essai ->
-            val r = un(methode, url, type, corps, entetes, jeton(essai > 0))
+            val r = un(methode, url, type, corps, entetes, acces(essai > 0, libre))
             if (r.code == 401 && essai == 0) return@repeat
             if (!brut && r.code >= 300) throw erreur(r)
             return r
@@ -60,7 +76,7 @@ class YouTubeReel(
     private suspend fun ecrire(methode: String, chemin: String, part: String, o: JsonObject, cout: Int = 50) = lireObjet(appel(methode, "$api/$chemin${q("part" to part)}", cout, "application/json; charset=utf-8", o.toString().toByteArray()).corps) ?: JsonObject(emptyMap())
 
     override suspend fun chaine(): Chaine {
-        val c = lire("channels", 1, "part" to "snippet,contentDetails,brandingSettings,statistics", "mine" to true).objets("items").firstOrNull() ?: throw ErreurYoutube(Panne.REFUS, "ce compte Google n'a pas de chaîne YouTube")
+        val c = lireObjet(appel("GET", "$api/channels${q("part" to "snippet,contentDetails,brandingSettings,statistics", "mine" to true)}", 1, libre = true).corps).orEmpty().let(::JsonObject).objets("items").firstOrNull() ?: throw ErreurYoutube(Panne.REFUS, "ce compte Google n'a pas de chaîne YouTube")
         return Chaine(c.txt("id")!!, c.obj("snippet")?.txt("title").orEmpty(), c.obj("brandingSettings")?.obj("channel")?.txt("description").orEmpty(), c.obj("contentDetails")?.obj("relatedPlaylists")?.txt("uploads").orEmpty(), c.obj("statistics")?.lng("subscriberCount") ?: 0)
     }
 

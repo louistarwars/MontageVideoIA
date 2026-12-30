@@ -64,6 +64,8 @@ data class Etat(
     val echecsCerveau: Int = 0, val cerveauPasAvant: Long = 0,
     val youtubePasAvant: Long = 0, val youtubeErreur: String = "", val quotaEpuiseJusqua: Long = 0,
     val installationFinie: Boolean = false, val connexionYoutube: Boolean = false,
+    /** Compte Google choisi, et la chaîne que l'humain a reconnue comme la bonne (vide tant qu'il n'a pas dit oui). */
+    val compteGoogle: String = "", val compteChaineId: String = "", val compteChaineTitre: String = "",
     /** Abonnés au dernier relevé, -1 si inconnu. Son objectif à elle : un million. */
     val abonnes: Long = -1,
     val diag: Map<String, String> = emptyMap(), val diagLe: Long = 0, val essaiMcpLe: Long = 0,

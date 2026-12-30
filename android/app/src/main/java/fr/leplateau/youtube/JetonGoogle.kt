@@ -1,6 +1,9 @@
 package fr.leplateau.youtube
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.PendingIntent
+import android.content.Intent
 import android.content.Context
 import com.google.android.gms.auth.api.identity.*
 import com.google.android.gms.common.api.ApiException
@@ -12,15 +15,19 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /** Accès Google par Google Identity Services. Le jeton vit une heure, en mémoire seulement ; Play Services garde l'autorisation. */
-class JetonGoogle(private val ctx: Context) {
+class JetonGoogle(private val ctx: Context, private val compte: () -> String) {
     @Volatile private var jeton: String? = null
     @Volatile private var expire = 0L
     private val scopes = listOf("https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/yt-analytics.readonly")
-    private val demande get() = AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) }).build()
+    private val demande get() = AuthorizationRequest.builder().setRequestedScopes(scopes.map { Scope(it) })
+        .setAccount(Account(compte().ifEmpty { throw ErreurYoutube(Panne.JETON, "choisis d'abord le compte Google de la chaîne") }, "com.google")).build()
+
+    /** Le sélecteur de comptes d'Android. Sans compte imposé, Google reprend en silence le dernier utilisé. */
+    fun choisirCompte(): Intent = AccountManager.newChooseAccountIntent(null, null, arrayOf("com.google"), null, null, null, null)
 
     /** Renvoie l'écran Google à ouvrir, ou null si l'accès est déjà donné. */
     suspend fun demander(): PendingIntent? { val r = Identity.getAuthorizationClient(ctx).authorize(demande).attendre(); if (r.hasResolution()) return r.pendingIntent; garder(r); return null }
-    fun recevoir(i: android.content.Intent?) = garder(Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(i))
+    fun recevoir(i: Intent?) = garder(Identity.getAuthorizationClient(ctx).getAuthorizationResultFromIntent(i))
     private fun garder(r: AuthorizationResult) {
         val manque = scopes - r.grantedScopes.toSet()
         if (manque.isNotEmpty()) throw ErreurYoutube(Panne.JETON, "il manque une autorisation Google : coche toutes les cases")

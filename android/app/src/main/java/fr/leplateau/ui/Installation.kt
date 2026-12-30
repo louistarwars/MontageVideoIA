@@ -96,16 +96,28 @@ private fun Etapes(r: Etat) {
     E(8, "Mesurer la voix et le rendu", when { r.mesures["voix"] == null -> "Pas encore mesuré"; r.mesures["voix"] != "ok" -> "Voix : ${r.mesures["voix"]}"; oks[8] -> "Moteur ${r.moteur} retenu"; else -> "Rendu en échec" }) { Ligne("Fabrique dix secondes de vidéo en 1080p, avec voix et sous-titres, par deux méthodes, et garde la plus rapide."); Spacer(Modifier.height(10.dp)); Bouton(a?.let { "${it.titre} ${it.avance?.let { x -> "${(x * 100).toInt()} %" } ?: ""}" } ?: "Lancer la mesure", actif = a == null) { ServicePlateau.lancer(ctx, "proto") }
         listOf("A" to "WebCodecs", "B" to "Écran virtuel").forEach { (m, x) -> r.mesures[m]?.let { t -> Ligne("$x : " + (t.toDoubleOrNull()?.let { "$t s pour 10 s de vidéo" } ?: t) + (r.mesures["controle$m"]?.takeIf { it != "ok" }?.let { ", $it" } ?: ""), T.petit, modifier = Modifier.padding(top = 8.dp)) } }
         listOf("A", "B").map { File(s.dossier, "proto/proto-$it.mp4") }.firstOrNull { it.exists() && a == null }?.let { Spacer(Modifier.height(10.dp)); Lecteur(it) }; if (r.mesures["voix"].let { it != null && it != "ok" }) { Spacer(Modifier.height(8.dp)); Bouton("Réglages de synthèse vocale", plein = false) { runCatching { ctx.startActivity(Intent("com.android.settings.TTS_SETTINGS")) } } } }
-    E(9, "Connecter YouTube", if (r.connexionYoutube) null else "Facultatif au début : la simulation marche sans") { ConnexionYoutube() }
+    E(9, "Connecter YouTube", if (r.connexionYoutube && r.compteChaineId.isNotEmpty()) null else "Facultatif au début : la simulation marche sans") { ConnexionYoutube() }
     E(10, "Ce que tu l'autorises à faire", if (r.accords.publier != null) null else "Rien n'est autorisé pour l'instant") { Autorisations() }
 }
 
 @Composable
 fun ConnexionYoutube() { val s = S; val r = etat(); val ctx = LocalContext.current; val portee = rememberCoroutineScope(); var m by remember { mutableStateOf<String?>(null) }; val sha = remember { empreinte(ctx) }
-    suspend fun fini() { m = try { val c = s.youtubeReel.chaine(); s.reglages.changer { it.copy(connexionYoutube = true, youtubePasAvant = 0, youtubeErreur = "", chaineId = if (it.mode == ModeYoutube.SIMULATION) it.chaineId else c.id) }; "Connectée à la chaîne « ${c.titre} »." } catch (e: ErreurYoutube) { e.message } }
+    var trouvee by remember { mutableStateOf<fr.leplateau.youtube.Chaine?>(null) }; val ok = r.connexionYoutube && r.compteChaineId.isNotEmpty()
+    fun valider(c: fr.leplateau.youtube.Chaine) { trouvee = null; m = null
+        s.reglages.changer { val reel = it.mode != ModeYoutube.SIMULATION; val autre = reel && it.chaineId != c.id
+            it.copy(connexionYoutube = true, youtubePasAvant = 0, youtubeErreur = "", compteChaineId = c.id, compteChaineTitre = c.titre, chaineId = if (reel) c.id else it.chaineId, identiteConfirmee = it.identiteConfirmee && !autre, chaineAppliquee = it.chaineAppliquee && !autre) } }
+    suspend fun fini() { try { val c = s.youtubeReel.chaine(); if (c.id == s.reglages.v.compteChaineId) valider(c) else trouvee = c } catch (e: ErreurYoutube) { m = e.message } }
     val ecran = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { x -> portee.launch { m = try { s.google.recevoir(x.data); null } catch (e: Exception) { e.message ?: "Connexion annulée" }; if (m == null) fini() } }
+    fun connecter() { portee.launch { m = null; try { val p = s.google.demander(); if (p == null) fini() else ecran.launch(IntentSenderRequest.Builder(p.intentSender).build()) } catch (e: Exception) { m = "Google refuse : ${e.message}" } } }
+    val comptes = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { x -> val nom = x.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        if (nom != null) portee.launch { s.google.oublier(); trouvee = null; s.reglages.changer { it.copy(compteGoogle = nom, connexionYoutube = false, compteChaineId = "", compteChaineTitre = "") }; connecter() } }
+    fun choisir() { comptes.launch(s.google.choisirCompte()) }
     Ligne("Dans Google Cloud, crée un identifiant OAuth de type Android avec ces deux valeurs. Le README t'accompagne écran par écran."); Commande(ctx.packageName); Commande(sha)
-    Bouton(if (r.connexionYoutube) "Reconnecter" else "Connecter la chaîne") { portee.launch { try { val p = s.google.demander(); if (p == null) fini() else ecran.launch(IntentSenderRequest.Builder(p.intentSender).build()) } catch (e: Exception) { m = "Google refuse : ${e.message}" } } }; m?.let { Ligne(it, T.petit, modifier = Modifier.padding(top = 8.dp)) } }
+    val c = trouvee
+    if (c != null) { Ligne("Google a ouvert la chaîne « ${c.titre} ». C'est bien celle de l'IA ?"); Spacer(Modifier.height(8.dp)); Bouton("Oui, c'est la bonne") { valider(c) }; Spacer(Modifier.height(8.dp)); Bouton("Non, changer de compte", plein = false) { choisir() } }
+    else if (ok) { Ligne("Connectée à la chaîne « ${r.compteChaineTitre} », avec ${r.compteGoogle}."); Spacer(Modifier.height(8.dp)); Bouton("Changer de compte", plein = false) { choisir() } }
+    else { Bouton(if (r.compteGoogle.isEmpty()) "Connecter la chaîne" else "Reconnecter") { if (r.compteGoogle.isEmpty()) choisir() else connecter() }; if (r.compteGoogle.isNotEmpty()) { Spacer(Modifier.height(8.dp)); Bouton("Changer de compte", plein = false) { choisir() } } }
+    m?.let { Ligne(it, T.petit, modifier = Modifier.padding(top = 8.dp)) } }
 
 @Composable
 fun Autorisations() { val s = S; val r = etat(); val a = r.accords; fun d(x: Boolean) = if (x) System.currentTimeMillis() else null

@@ -38,5 +38,15 @@ class YouTubeReelTest {
         "commentThreads" in r.u -> Triple(200, """{"items":[{"id":"f1","snippet":{"videoId":"v","topLevelComment":{"id":"c1","snippet":{"authorDisplayName":"Lina","authorChannelId":{"value":"UCx"},"textOriginal":"Bravo","publishedAt":"2026-01-01T00:00:00Z"}}},"replies":{"comments":[{"id":"r1","snippet":{"authorChannelId":{"value":"UCmoi"},"textOriginal":"Merci","publishedAt":"2026-01-01T01:00:00Z"}},{"id":"r2","snippet":{"authorDisplayName":"Lina","authorChannelId":{"value":"UCx"},"textOriginal":"Et la suite ?","publishedAt":"2026-01-01T02:00:00Z"}}]}}]}""", emptyMap())
         r.m == "GET" -> Triple(200, """{"items":[{"id":"UCmoi","brandingSettings":{"channel":{"title":"Pli","country":"FR","keywords":"vieux"}}}]}""", emptyMap()); else -> Triple(200, "{}", emptyMap()) } }) { y, vus -> assertEquals(listOf("c1", "r2"), y.commentaires("UCmoi").map { it.id }); y.majChaine("UCmoi", "Bonjour", "a b"); val c = lireObjet(String(vus.last().c))!!.obj("brandingSettings")!!.obj("channel")!!; assertEquals("FR", c.txt("country")); assertEquals("Bonjour", c.txt("description")) }
 
+    @Test fun `jamais une autre chaine que celle validee`() { val b = Banc(); try { runBlocking {
+        val vus = java.util.concurrent.CopyOnWriteArrayList<String>(); val s = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0); var mienne = "UCautre"; var voulue = ""; var jeton = "a"
+        s.createContext("/") { x -> vus += x.requestMethod; val o = """{"items":[{"id":"$mienne","snippet":{"title":"Vlog"}}]}""".toByteArray(); x.sendResponseHeaders(200, o.size.toLong()); x.responseBody.use { it.write(o) } }
+        s.start(); try { val y = YouTubeReel({ jeton }, {}, "http://127.0.0.1:${s.address.port}", attendue = { voulue })
+            suspend fun refuse(mot: String) = try { y.supprimer("v"); fail() } catch (e: ErreurYoutube) { assertEquals(Panne.JETON, e.panne); assertTrue(e.message!!, mot in e.message!!) }
+            refuse("confirme"); assertEquals("UCautre", y.chaine().id); voulue = "UCbonne"; refuse("Vlog"); assertFalse("DELETE" in vus)
+            mienne = "UCbonne"; y.supprimer("v"); y.supprimer("v"); assertEquals(2, vus.count { it == "DELETE" }); val n = vus.size; y.supprimer("v"); assertEquals(n + 1, vus.size)
+            mienne = "UCautre"; jeton = "b"; refuse("Vlog"); assertEquals(3, vus.count { it == "DELETE" })
+        } finally { s.stop(0) } } } finally { b.fermer() } }
+
     @Test fun `quota compte avant l appel`() { val b = Banc(); try { runBlocking { var appels = 0; val y = YouTubeReel({ "x" }, { throw ErreurYoutube(Panne.QUOTA, "plein") }, "http://127.0.0.1:1"); try { y.programmer("a", null); fail() } catch (e: ErreurYoutube) { assertEquals(Panne.QUOTA, e.panne) } } } finally { b.fermer() } }
 }

@@ -47,6 +47,7 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 
   La vidéo est donc confiée à l'humain, puis retrouvée par son titre. Le chemin automatique est complet et s'active d'un interrupteur une fois l'audit accepté.
 - **Détection du blocage** : si une vidéo est encore privée trois heures après l'heure prévue, l'app le dit et repasse en publication à la main.
+- **Compte et chaîne figés** : l'humain choisit le compte Google, puis confirme le nom de la chaîne trouvée. À chaque nouveau jeton, l'app vérifie que Google ouvre toujours cette chaîne ; sinon elle n'écrit rien et prévient.
 - **Jamais de double envoi** : chaque envoi porte une marque unique dans ses mots-clés. En cas de doute, l'app cherche cette marque sur la chaîne avant de renvoyer.
 - **Client HTTP écrit à la main** plutôt que la bibliothèque Google : dix appels suffisent, et la reprise d'envoi reste sous contrôle.
 - **Quota** : les appels sont comptés avant d'être faits et bloqués à 9 600 unités par jour, sous la limite de 10 000.
