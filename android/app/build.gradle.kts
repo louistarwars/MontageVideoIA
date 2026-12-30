@@ -21,8 +21,8 @@ android {
         applicationId = "fr.leplateau"
         minSdk = 29
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         testInstrumentationRunner = "fr.leplateau.EssaiRendu"
     }
     signingConfigs {
@@ -74,5 +74,6 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.18.1")
     testImplementation("androidx.test:core:1.7.0")
+    testImplementation(bom); testImplementation("androidx.compose.ui:ui-test-junit4"); debugImplementation(bom); debugImplementation("androidx.compose.ui:ui-test-manifest")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

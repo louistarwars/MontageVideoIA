@@ -70,7 +70,7 @@ class Regie(
     }
     private suspend fun envois() {
         for (v in base.videosA(Etape.ENVOI)) {
-            if (r.mode != ModeYoutube.SIMULATION && r.accords.publier == null) continue
+            if (r.mode != ModeYoutube.SIMULATION && (r.accords.publier == null || !r.identiteConfirmee)) continue
             if (t < v.prochainEssai) continue
             activite.value = Activite("J'envoie « ${v.titre} » sur YouTube", videoId = v.id, avance = 0f)
             youtube {
