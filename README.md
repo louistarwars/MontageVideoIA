@@ -6,6 +6,8 @@ et Bobine découpe, anime et exporte la vidéo en MP4.
 
 Pas de serveur, pas de compte, pas d'étape de compilation : c'est un site statique.
 
+> Le dossier [`android/`](android/README.md) contient un autre projet : **Le Plateau**, une app Android qui héberge une IA youtubeuse autonome.
+
 ## Ce que ça fait
 
 | Étape | Détail |

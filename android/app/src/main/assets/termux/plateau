@@ -1,0 +1,41 @@
+#!/data/data/com.termux/files/usr/bin/bash
+# Commande « plateau » côté Termux.
+D="$HOME/.plateau"
+BASE="$(cat "$D/url")"
+dire() { printf '\n\033[1m%s\033[0m\n' "$1"; }
+dans() { proot-distro login ubuntu -- /bin/bash -c "$1"; }
+case "${1:-aide}" in
+  ubuntu)
+    dire "Installation d'Ubuntu (quelques minutes)…"
+    pkg install -y proot-distro curl || exit 1
+    dans true 2>/dev/null || proot-distro install ubuntu:24.04 || proot-distro install ubuntu || exit 1
+    dans "export DEBIAN_FRONTEND=noninteractive; apt-get update && apt-get install -y curl ca-certificates procps" || exit 1
+    "$0" copier && dire "✔ Ubuntu est prêt. Retourne dans l'app." ;;
+  copier)
+    # Copie le lanceur et la clé locale (pas d'identifiant Claude ici).
+    tar -C "$D" -cf - run.sh url entete | dans "mkdir -p /root/.plateau && chmod 700 /root/.plateau && tar -C /root/.plateau -xf - && chmod 600 /root/.plateau/entete && chmod 700 /root/.plateau/run.sh" ;;
+  claude)
+    dire "Installateur officiel d'Anthropic…"
+    dans "curl -fsSL https://claude.ai/install.sh | bash && ~/.local/bin/claude --version" && dire "✔ Claude Code est installé. Retourne dans l'app." ;;
+  connexion)
+    dire "Connecte-toi avec ton compte Claude, puis tape /exit."
+    proot-distro login ubuntu -- /bin/bash -lc 'export PATH="$HOME/.local/bin:$PATH"; unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; cd ~; claude' ;;
+  session)
+    termux-wake-lock 2>/dev/null
+    exec proot-distro login ubuntu -- /bin/bash /root/.plateau/run.sh "$2" ;;
+  arret)
+    [[ "${2:-}" =~ ^[a-z0-9-]{4,64}$ ]] && pkill -TERM -f "/\.plateau/s/$2/" ;;
+  diag)
+    u=non; c=non; m=aucune; f=; cle=non; v=
+    command -v proot-distro >/dev/null && dans true >/dev/null 2>&1 && u=oui
+    if [ $u = oui ]; then
+      "$0" copier >/dev/null 2>&1
+      r="$(dans 'export PATH="$HOME/.local/bin:$PATH"; [ -n "$ANTHROPIC_API_KEY$ANTHROPIC_AUTH_TOKEN" ] && echo CLE; grep -qsE "ANTHROPIC_(API_KEY|AUTH_TOKEN)|apiKeyHelper" ~/.bashrc ~/.profile ~/.claude/settings.json && echo CLE; command -v claude >/dev/null && { echo "V $(claude --version 2>/dev/null)"; claude auth status 2>/dev/null; }' 2>/dev/null)"
+      case "$r" in *CLE*) cle=oui ;; esac
+      v="$(printf '%s\n' "$r" | sed -n 's/^V \([0-9.]*\).*/\1/p')"; [ -n "$v" ] && c=oui
+      m="$(printf '%s\n' "$r" | sed -n 's/.*"authMethod"[: ]*"\([^"]*\)".*/\1/p' | head -1)"
+      f="$(printf '%s\n' "$r" | sed -n 's/.*"subscriptionType"[: ]*"\([^"]*\)".*/\1/p' | head -1)"
+    fi
+    curl -sS -m 20 -H "@$D/entete" --data-binary "{\"ubuntu\":\"$u\",\"claude\":\"$c\",\"version\":\"$v\",\"methode\":\"$m\",\"forfait\":\"$f\",\"cle\":\"$cle\"}" "$BASE/diag" ;;
+  *) echo "plateau ubuntu | claude | connexion | diag" ;;
+esac
