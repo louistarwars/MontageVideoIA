@@ -95,6 +95,16 @@ class RegieTest {
         assertEquals("rien", base.decision(Temps.jour(horloge.t))!!.choix); assertTrue("elle a dit non : pas de fabrication", demandes.none { it.startsWith("RELECTURE") })
         repeat(3) { s.regie.battement(sansAttendre = true) }; assertEquals("sans plafond", 4, demandes.count { it.startsWith("DECISION") }); s.reglages.changer { it.copy(sansLimite = false) }; s.regie.battement(sansAttendre = true); assertEquals("plafond remis", 4, demandes.count { it.startsWith("DECISION") }) } }
 
+    @Test fun `refonte, plus rien ne sort et rien ne repart tout seul`() { var sessions = 0; banc(scripte { x, _ -> sessions++; x.fin = Evenement.Fin(1, false, "success", "", 0, 0); "code-0" }) {
+        assertTrue("actif d'office après la mise à jour", fr.leplateau.donnees.Etat().suspendu); identite(this); prete("a"); s.regie.battement(); assertEquals(Etape.PROGRAMMEE, base.video("a")!!.etape); val y = base.video("a")!!.youtubeId!!
+        prete("b"); base.mettre(prete("c").copy(etape = Etape.PRETE)); val avant = sessions; s.reglages.changer { it.copy(refonte = true) }
+        // YouTube injoignable au moment de la coupure : l'ordre est gardé et part dès que possible.
+        s.fauxYoutube.panne = Panne.RESEAU; s.regie.battement(); assertEquals(listOf(y), s.reglages.v.aDeprogrammer); assertEquals(Etape.SUSPENDUE, base.video("a")!!.etape)
+        s.fauxYoutube.panne = null; horloge.avancer(5.0); s.regie.battement(); assertTrue(s.reglages.v.aDeprogrammer.isEmpty()); assertEquals(Etape.PRIVEE, base.video("a")!!.etape)
+        s.regie.pause(); s.regie.reprendre(); s.regie.publierQuandMeme("a"); repeat(6) { horloge.avancer(12.0); s.regie.battement(sansAttendre = it % 2 == 0) }
+        assertEquals("private", s.fauxYoutube.etats(listOf(y))[0].visibilite); assertNull(base.video("b")!!.youtubeId); assertEquals(1, s.fauxYoutube.nombreVideos); assertEquals("aucune session", avant, sessions)
+        s.reglages.changer { it.copy(refonte = false) }; repeat(3) { horloge.avancer(1.0); s.regie.battement() }; assertEquals("elle ne repart pas toute seule", Etape.PRIVEE, base.video("a")!!.etape) } }
+
     @Test fun `forfait tu sous 99 pour cent`() = banc { fun regle(u: Double, fin: Long) { s.reglages.changer { it.copy(utilisation = u, utilisationFin = fin) } }
         val plusTard = horloge.t + 3_600_000
         regle(.98, plusTard); assertFalse("forfait" in s.outillage.stats()); regle(.99, plusTard); assertTrue("forfait" in s.outillage.stats()); regle(1.0, horloge.t - 1); assertFalse("relevé périmé", "forfait" in s.outillage.stats()) }

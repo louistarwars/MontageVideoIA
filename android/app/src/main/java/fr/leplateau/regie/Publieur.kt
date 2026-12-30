@@ -61,6 +61,7 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
     }
 
     suspend fun programmer(v: Video) = verrou.withLock {
+        if (reglages.v.suspendu) { if (v.etape == Etape.ENVOI) base.mettre(v.copy(etape = Etape.PRIVEE, erreur = "suspendue pendant la refonte", majLe = t)); return@withLock }
         if (base.video(v.id)?.etape.let { it != Etape.ENVOI && it != Etape.SUSPENDUE && it != Etape.PRIVEE }) return@withLock
         if (reglages.v.pause || reglages.v.mode == ModeYoutube.PRIVE) { base.mettre(v.copy(etape = if (reglages.v.pause) Etape.SUSPENDUE else Etape.PRIVEE, majLe = t)); return@withLock }
         if (reglages.v.mode == ModeYoutube.PUBLIC && reglages.v.accords.publier == null) { base.mettre(v.copy(etape = Etape.PRIVEE, erreur = "publication non autorisée", majLe = t)); return@withLock }

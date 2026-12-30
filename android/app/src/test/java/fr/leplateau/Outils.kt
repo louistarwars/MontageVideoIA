@@ -41,7 +41,7 @@ class Banc(debut: String = "2026-03-02T01:30:00", cerveau: ((Banc) -> Cerveau)? 
     val db = Room.inMemoryDatabaseBuilder(ctx, Base::class.java).build(); val base = db.acces()
     val fab = FabriqueTest(); val humain = HumainTest(); val tel = TelTest()
     val s = Studio(ctx, horloge, portee, base, fabrique = fab, humain = humain, tel = tel, port = 0, pasDemo = 0, autreCerveau = cerveau?.invoke(this), viderBase = { db.clearAllTables() })
-    init { s.demarrerServeur(); if (cerveau == null) s.reglages.changer { it.copy(cerveauDemo = true) } }
+    init { s.reglages.changer { it.copy(refonte = false) }; s.demarrerServeur(); if (cerveau == null) s.reglages.changer { it.copy(cerveauDemo = true) } }
     suspend fun naitre() { s.regie.naitre(); check(s.regie.confirmerIdentite(false) == null) }
     /** Une vidéo finie, prête à être décidée. */
     suspend fun prete(id: String, titre: String = "Vidéo $id"): Video { val f = File(s.outillage.dossierVideo(id), "video.mp4"); f.writeBytes(ByteArray(3000)); return Video(id, titre, etape = Etape.ENVOI, fichier = f.path, creeLe = horloge.t, majLe = horloge.t).also { base.mettre(it) } }

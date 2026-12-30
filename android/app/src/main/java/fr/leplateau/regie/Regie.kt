@@ -47,6 +47,14 @@ class Regie(
         if (r.aDeprogrammer.isNotEmpty() && !publieur.deprogrammer()) humain.prevenir("Annulation en attente", "YouTube est injoignable : la vidéo sera déprogrammée dès que possible.", "deprog")
         if (r.pause) return
         youtube { publieur.verifierSorties() }
+        if (r.suspendu) {
+            val n = base.videosA(Etape.PROGRAMMEE).size; publieur.suspendre()
+            if (n > 0) humain.prevenir("Sortie suspendue", "Refonte en cours : plus rien ne sort. La vidéo prévue reste sur YouTube, invisible.", "refonte")
+            // Une fois YouTube prévenu, elles redeviennent de simples vidéos privées : rien ne repartira tout seul à la fin de la refonte.
+            if (r.aDeprogrammer.isEmpty()) base.videosA(Etape.SUSPENDUE).forEach { base.mettre(it.copy(etape = Etape.PRIVEE, publierLe = null, erreur = "suspendue pendant la refonte", majLe = t)) }
+            if (r.identiteConfirmee && t - r.derniereStats > H(1)) youtube { observer() }
+            return
+        }
         // Les sorties suspendues repartent avec un nouveau délai d'annulation complet, même si la reprise s'est faite hors ligne.
         for (v in base.videosA(Etape.SUSPENDUE)) youtube { publieur.programmer(v) }
         envois(); if (r.pause) return
@@ -134,6 +142,7 @@ class Regie(
 
     suspend fun session(role: Role, v: Video?, coms: List<Commentaire> = emptyList()): Issue? {
         if (r.pause || !cerveauLibre()) return null
+        if (r.suspendu && role != Role.ESSAI && role != Role.NAISSANCE) return null
         var modele = when (role) { Role.COMMUNAUTE, Role.ESSAI -> r.modeleCommentaires; Role.NAISSANCE, Role.SCRIPT, Role.RELECTURE -> r.modeleScripts; else -> r.modele }
         if (modele == "opus" && t < r.opusIndisponibleJusqua) modele = "sonnet"
         demandes.preparer(v)
@@ -237,7 +246,7 @@ class Regie(
     suspend fun pause() { reglages.changer { it.copy(pause = true) }; sessions().interrompre(); travail?.cancel(); publieur.suspendre() }
     suspend fun reprendre() {
         publieur.deprogrammer(); reglages.changer { it.copy(pause = false, cerveauPasAvant = 0, echecsCerveau = 0) }
-        for (v in base.videosA(Etape.SUSPENDUE)) youtube { publieur.programmer(v) }
+        if (!r.suspendu) for (v in base.videosA(Etape.SUSPENDUE)) youtube { publieur.programmer(v) }
     }
     suspend fun annuler(id: String) { if (activite.value?.videoId == id && base.video(id)?.etape == Etape.ENVOI) { publieur.annuler(id); travail?.cancel() } else publieur.annuler(id) }
     suspend fun publierQuandMeme(id: String) { base.video(id)?.takeIf { it.youtubeId != null }?.let { v -> youtube { publieur.programmer(v) } } }

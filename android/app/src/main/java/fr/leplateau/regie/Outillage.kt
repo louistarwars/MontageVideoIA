@@ -138,6 +138,7 @@ class Outillage(
         base.mettre(Decision(cleDecision(j), choix, raison, v?.id, t)); aDecide = s.id; return ResultatOutil("Décision notée. Tu peux t'arrêter.")
     }
     private suspend fun envoyerVideo(v: Video) {
+        if (reglages.v.suspendu) throw RefusOutil("Les sorties sont suspendues pendant la refonte de la chaîne.")
         autorise(reglages.v.accords.publier, "publier des vidéos")
         if (v.etape == Etape.ENVOI || v.etape == Etape.A_POSTER || v.etape.surYoutube) throw RefusOutil("Elle est déjà partie.")
         if (v.etape != Etape.PRETE || v.fichier == null) throw RefusOutil("Elle n'est pas prête : étape « ${v.etape.libelle} ».")

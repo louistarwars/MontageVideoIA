@@ -61,6 +61,8 @@ data class Etat(
     val postsInsert: Boolean = false,
     val limiteJusqua: Long = 0, val limiteType: String = "", val utilisation: Double = -1.0, val opusIndisponibleJusqua: Long = 0,
     val alerteDepense: Boolean = false,
+    /** Refonte en cours : rien ne sort, rien ne se fabrique, elle ne répond à personne. */
+    val refonte: Boolean = true,
     val dernierBattement: Long = 0, val derniereCommunaute: Long = 0, val derniereStats: Long = 0, val dernierBilan: String = "",
     val echecsCerveau: Int = 0, val cerveauPasAvant: Long = 0,
     val youtubePasAvant: Long = 0, val youtubeErreur: String = "", val quotaEpuiseJusqua: Long = 0,
@@ -71,7 +73,10 @@ data class Etat(
     val abonnes: Long = -1,
     val diag: Map<String, String> = emptyMap(), val diagLe: Long = 0, val essaiMcpLe: Long = 0,
     val mesures: Map<String, String> = emptyMap(),
-)
+) {
+    /** La démo, qui ne touche jamais YouTube, continue de tourner. */
+    val suspendu: Boolean get() = refonte && !cerveauDemo
+}
 
 class Reglages(ctx: Context) {
     private val p = ctx.getSharedPreferences("plateau", Context.MODE_PRIVATE)

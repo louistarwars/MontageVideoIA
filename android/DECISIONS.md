@@ -15,6 +15,7 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **Un million d'abonnés** : c'est son moteur, écrit dans sa personnalité et nourri par son vrai compteur à chaque décision et bilan. « Prête à tout » porte sur le travail, pas sur la triche : le spam, l'achat d'abonnés et les titres mensongers restent exclus, car YouTube supprime des chaînes pour ça. Elle garde le droit de ne pas publier.
 
 - **Journal de coulisses, pas de raisonnement interne** : la première version demandait à l'IA de « penser à voix haute », et Claude refuse de livrer son raisonnement. Elle écrit maintenant de courts messages faits pour être lus, et l'app ignore les blocs de raisonnement.
+- **Refonte (1.8)** : sorties, fabrication et réponses verrouillées dans le code, pas dans une consigne. Une vidéo programmée redevient privée et ne repart pas toute seule. Plan dans `REFONTE.md`.
 - **Sessions sans plafond quotidien** : choix de l'utilisateur. Restent la limite du forfait, l'arrêt immédiat si un usage payant s'annonce, le nombre de décisions spontanées et le nombre de tours par session.
 - **« Continuer de travailler »** : relève les chiffres, puis l'IA fait le point et décide librement, y compris de s'arrêter.
 - **Une vidéo d'avance** : des chiffres trop jeunes empêchent de conclure, pas de travailler. Elle peut toujours refuser, avec une vraie raison. Elle n'entend parler du forfait qu'à partir de 99 %, à la demande de l'utilisateur.
