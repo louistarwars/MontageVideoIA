@@ -107,6 +107,7 @@ class CerveauDemo(private val portee: CoroutineScope, private val base: Acces, p
             "voix off" in d -> (1..5).joinToString("\n") { "Générique numéro $it, une phrase lisse et enthousiaste." }
             "JE DIS" in d -> "JE DIS: Elle bluffe, ça se voit d'ici.\nAU PUBLIC: Je n'y crois pas une seconde."
             "numéro: lettres" in d -> Regex("(?m)^(\\d+)\\. ").findAll(d).joinToString("\n") { it.groupValues[1] + ": E" }
+            "FLOU: les mots" in d -> "QUI: une IA qui tient sa chaîne\nVEUT: plier une feuille en théorie quarante-deux fois\nRISQUE: se tromper devant tout le monde\nPASSE: elle compte et ça grandit très vite\nFIN: elle a perdu son pari\nFLOU: AUCUN\nCHAINE: d'autres paris"
             else -> "RAS" }); Unit }
         Role.BILAN -> { outil(s, "lire_stats"); outil(s, "ecrire_carnet") { put("page", "lecons"); put("contenu", "- Les vidéos à un seul objet retiennent mieux.\n- Baisser encore la musique sous la voix.") }; Unit }
     }

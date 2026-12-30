@@ -157,6 +157,7 @@ class Regie(
         if (r.phase > Phase.RENAISSANCE) for (v in base.videosA(Etape.PUBLIEE).filter { r.sortAnciennes[it.id] == "retirer" && it.youtubeId != null }) if (r.accords.publier != null || r.mode == ModeYoutube.SIMULATION) youtube { publieur.cacher(v) }
         if (r.identite == null) return
         if (r.phase == Phase.RENAISSANCE) renaitre()
+        if (r.phase == Phase.AVIS && outillage.tournage.premiereManque() || r.phase == Phase.AVIS && base.videos().any { it.pilote && it.fichier != null && outillage.tournage.compris(it.id) == null }) reglages.changer { it.copy(phase = Phase.PILOTES) }
         if (r.phase == Phase.PILOTES) pilotes()
         if (r.phase == Phase.SUITE && cerveauLibre() && pret("suite")) { val i = session(Role.SUITE, null) ?: return; if (r.phase == Phase.FINIE) { reussi("suite"); humain.prevenir("Elle a choisi la suite", base.decisions(1).firstOrNull()?.raison.orEmpty(), "refonte") } else if (!i.coupee()) rate("suite", "Elle n'arrive pas à choisir la suite") }
     }
@@ -179,13 +180,16 @@ class Regie(
     }
     private suspend fun pilotes() {
         outillage.tournage.retrouverChoixPerdus()
+        if (cerveauLibre()) outillage.tournage.revoirPilotes().takeIf { it > 0 }?.let { humain.prevenir("Elle remonte ${if (it == 1) "un pilote" else "$it pilotes"}", "Deux spectateurs neufs n'ont pas compris l'histoire. Elle garde ce qu'elle a tourné et refait le montage.", "refonte") }
+        outillage.tournage.ouvrirPremiere()
         while (currentCoroutineContext().isActive && !r.pause) {
-            val ps = base.videos().filter { it.pilote && it.etape != Etape.JETEE && it.etape != Etape.GARDEE }
+            val tous = base.videos().filter { it.pilote && it.etape != Etape.JETEE && it.etape != Etape.GARDEE }; val ps = tous.filter { it.formule != Tournage.PREMIERE }
+            fun finie(v: Video) = v.etape == Etape.PRETE || v.etape == Etape.ENVOI || v.etape.surYoutube
             // Sur YouTube, toujours en privé. Sans accord ou sans réseau, ils se regardent dans l'app.
-            if (r.identiteConfirmee && (r.mode == ModeYoutube.SIMULATION || r.accords.publier != null)) ps.filter { it.etape == Etape.PRETE && it.echecs < 4 }.forEach { base.mettre(it.copy(etape = Etape.ENVOI, majLe = t)) }
-            if (ps.count { it.etape == Etape.PRETE || it.etape == Etape.ENVOI || it.etape.surYoutube } >= 3) { reglages.changer { it.copy(phase = Phase.AVIS) }; humain.prevenir("Ses trois pilotes sont prêts", "Regarde-les et écris-lui ce que tu en penses. C'est elle qui décidera de la suite.", "refonte"); return }
+            if (r.identiteConfirmee && (r.mode == ModeYoutube.SIMULATION || r.accords.publier != null)) tous.filter { it.etape == Etape.PRETE && it.echecs < 4 }.forEach { base.mettre(it.copy(etape = Etape.ENVOI, majLe = t)) }
+            if (ps.count(::finie) >= 3 && (tous - ps.toSet()).all(::finie)) { reglages.changer { it.copy(phase = Phase.AVIS) }; humain.prevenir("Sa première vidéo et ses trois pilotes sont prêts", "Regarde-les et écris-lui ce que tu en penses. C'est elle qui décidera de la suite.", "refonte"); return }
             if (!cerveauLibre() || resteDuJour() <= 0) return
-            val c = ps.filter { roleDe(it.etape) != null && it.attente <= t && it.prochainEssai <= t }.minByOrNull { it.creeLe }
+            val c = tous.filter { roleDe(it.etape) != null && it.attente <= t && it.prochainEssai <= t }.minWithOrNull(compareBy({ it.formule != Tournage.PREMIERE }, { it.creeLe }))
             if (c != null) { if (avancer(c.id)) continue; val w = base.video(c.id) ?: return; if (w.attente > t || w.prochainEssai > t || w.etape == Etape.JETEE) continue; return }
             if (ps.size >= 3 || !outillage.tournage.chambresOuvertes() || !pret("ecriture") || !ecrire()) return
         }
@@ -233,7 +237,7 @@ class Regie(
         if (t < v.prochainEssai) return false
         if (t < v.attente) return false
         // Trois tests ratés : le montage ne lui ressemble pas, on n'insiste pas.
-        if (v.etape == Etape.SCRIPT && v.essaisTest >= 3 && v.testReussi != outillage.tournage.empreinte(base.phrases(id))) { base.mettre(v.copy(etape = Etape.JETEE, erreur = "jetée : trois tests ratés, ça pouvait sortir de n'importe quelle chaîne", majLe = t)); return false }
+        if (v.etape == Etape.SCRIPT && v.essaisTest >= Tournage.ESSAIS_TEST && v.testReussi != outillage.tournage.empreinte(base.phrases(id))) { base.mettre(v.copy(etape = Etape.JETEE, erreur = "jetée : ${Tournage.ESSAIS_TEST} tests ratés, incompréhensible pour un inconnu ou trop générique", majLe = t)); return false }
         suspend fun etat(w: Video) = listOf(w.etape, w.toursApercu, base.scenes(id).count { it.code.isNotBlank() }, w.attente, w.essaisTest, w.testReussi, if (w.etape == Etape.TOURNAGE) base.rushes(id).count { it.genre != "corps" } else 0, w.miniature, w.consequence)
         if (role == Role.TOURNAGE) { base.compter("tournages:$id", 1); if ((base.compteur("tournages:$id") ?: 0) > 12) { val assez = base.rushes(id).size >= 6; base.mettre(v.copy(etape = if (assez) Etape.DERUSHAGE else Etape.JETEE, erreur = if (assez) null else "jetée : le tournage n'a rien donné", majLe = t)); return assez } }
         val avant = etat(v); val i = session(role, v) ?: return false

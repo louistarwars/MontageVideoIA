@@ -131,6 +131,7 @@ class Outillage(
         autorise(reglages.v.accords.publier, "publier des vidéos")
         if (v.etape == Etape.ENVOI || v.etape == Etape.A_POSTER || v.etape.surYoutube) throw RefusOutil("Elle est déjà partie.")
         if (v.etape != Etape.PRETE || v.fichier == null) throw RefusOutil("Elle n'est pas prête : étape « ${v.etape.libelle} ».")
+        tournage.premiereAttend()?.takeIf { it.id != v.id }?.let { throw RefusOutil("La première vidéo de la chaîne sort d'abord : « ${it.titre} » (${it.id}). C'est elle qui dit aux gens où ils sont.") }
         val main = reglages.v.mode == ModeYoutube.PUBLIC && reglages.v.posterMoiMeme
         // Plusieurs décisions par jour, mais une seule sortie. En automatique, Publieur.heureDeSortie espace déjà les dates.
         if (main) base.videos().find { it.id != v.id && (it.etape == Etape.A_POSTER || it.etape == Etape.PUBLIEE && it.publieeLe?.let(Temps::jour) == Temps.jour(t)) }?.let { throw RefusOutil("Une sortie par jour au plus, et « ${it.titre} » " + (if (it.etape == Etape.A_POSTER) "attend encore que ton humain la poste." else "est sortie aujourd'hui.") + " Garde celle-ci pour plus tard.") }

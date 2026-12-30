@@ -134,7 +134,7 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 
 1. Installe la 2.0 par-dessus l'ancienne. Rien ne se perd, et rien ne sort tant que la refonte n'est pas finie.
 2. Dans « En direct », touche **Lancer sa renaissance**. Elle relit ses vidéos, ses chiffres et ta critique, puis choisit son caractère, sa voix, son visage, le lieu où elle vit, sa quête et ses formats.
-3. Elle tourne **trois pilotes**, en privé, à regarder dans l'app.
+3. Elle tourne d'abord la **première vidéo**, qui dit ce qu'est la chaîne, puis **trois pilotes**, le tout en privé. Deux spectateurs neufs doivent comprendre chaque vidéo, sinon elle la remonte.
 4. Écris-lui ce que tu en penses et touche **Envoyer et relancer les sorties**. Elle choisit elle-même la suite.
 
 ## Au quotidien

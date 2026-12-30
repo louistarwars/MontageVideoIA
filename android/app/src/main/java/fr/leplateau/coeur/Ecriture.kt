@@ -78,6 +78,12 @@ object Arbitre {
         return vus.maxByOrNull { it.length }?.takeIf { m -> vus.all { n(it) in n(m) } }
     }
     fun numeros(s: String, cle: String, max: Int, combien: Int): List<Int> = Regex("\\d+").findAll(apres(s, cle, listOf("\n")) ?: s).map { it.value.toInt() }.filter { it in 1..max }.distinct().take(combien).toList()
+    /** Ce qui manque au récit d'un spectateur pour dire qu'il a compris. */
+    fun incompris(s: String, flouMax: Int = 5, premiere: Boolean = false): List<String> { val cles = listOf("CHAINE", "QUI", "VEUT", "RISQUE", "PASSE", "FIN", "FLOU"); val l = cles.associateWith { apres(s, it, listOf("\n")).orEmpty().trim() }; val out = ArrayList<String>()
+        if (!Regex("\\bIA\\b|intelligence artificielle|robot|machine|ordinateur|programme|logiciel", RegexOption.IGNORE_CASE).containsMatchIn(l["QUI"]!!)) out += "il n'a pas compris que tu es une IA"
+        listOf("VEUT" to "il ne sait pas ce que tu essaies de faire", "RISQUE" to "il ne voit pas ce que tu risques", "PASSE" to "il ne sait pas ce qui s'est passé", "FIN" to "il ne sait pas ce qui a changé à la fin", "CHAINE" to "il ne sait pas ce qu'on verra sur ta chaîne").filter { premiere || it.first != "CHAINE" }.forEach { (k, m) -> if (l[k]!!.trim(' ', '.', '«', '»').let { it.isEmpty() || it.startsWith("?") }) out += m }
+        val flou = l["FLOU"]!!.split(';').map { it.trim(' ', '.') }.filter { it.isNotEmpty() && !it.startsWith("aucun", true) }; if (flou.size > flouMax) out += "${flou.size} mots ou références jamais expliqués : ${flou.joinToString().take(500)}"
+        return out }
     class Depouillement(val voix: Map<String, Int>, val nuls: Int, /** null en cas d'égalité. */ val gagnant: String?) { val texte get() = voix.entries.sortedByDescending { it.value }.joinToString { "${it.key} : ${it.value}" } + if (nuls > 0) ", nuls : $nuls" else "" }
     fun depouiller(bulletins: List<String?>, possibles: List<String>): Depouillement { val v = possibles.associateWith { p -> bulletins.count { it == p } }; val m = v.values.maxOrNull() ?: 0; return Depouillement(v, bulletins.count { it == null }, v.filter { it.value == m && m > 0 }.keys.singleOrNull()) }
     /** Vote du public : un compte, une voix, et seulement les choix annoncés. La dernière voix d'un compte compte. */

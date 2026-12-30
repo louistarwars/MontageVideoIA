@@ -28,9 +28,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 /** Ouvre l'app YouTube avec le fichier ; titre et description attendent dans le presse-papiers. */
-fun Context.partagerVideo(v: fr.leplateau.donnees.Video, description: String) {
-    copier("Description", description); val i = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, Partage.uri(this, File(v.fichier!!))).putExtra(Intent.EXTRA_TITLE, v.titre).putExtra(Intent.EXTRA_SUBJECT, v.titre).putExtra(Intent.EXTRA_TEXT, description).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    runCatching { startActivity(Intent(i).setPackage("com.google.android.youtube")) }.onFailure { startActivity(Intent.createChooser(i, "Poster la vidéo")) }
+/** YouTube lit mal les fichiers privés d'une autre app : on lui donne la copie de la galerie. */
+suspend fun Context.partagerVideo(v: fr.leplateau.donnees.Video, description: String) {
+    val f = File(v.fichier ?: return); val u = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Partage.galerie(this@partagerVideo, f, v.id + ".mp4", "video/mp4") } ?: Partage.uri(this, f)
+    copier("Description", description); val i = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_TITLE, v.titre).putExtra(Intent.EXTRA_SUBJECT, v.titre).putExtra(Intent.EXTRA_TEXT, description).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(v.titre, u) }
+    runCatching { startActivity(Intent(i).setPackage("com.google.android.youtube")) }.recoverCatching { startActivity(Intent.createChooser(i, "Poster la vidéo")) }.onFailure { android.widget.Toast.makeText(this, "Impossible d'ouvrir YouTube. La vidéo est dans ta galerie, dossier Films/Le Plateau.", android.widget.Toast.LENGTH_LONG).show() }
 }
 fun Context.copier(nom: String, t: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(nom, t))
 fun Context.ouvrir(u: String) { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { android.widget.Toast.makeText(this, "Aucune app pour ouvrir ce lien", android.widget.Toast.LENGTH_LONG).show() } }
