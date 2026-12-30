@@ -88,7 +88,10 @@ fun Personnage(humeur: String, taille: Dp, actif: Boolean, modifier: Modifier = 
 private fun Direct(reglages: () -> Unit, video: (String) -> Unit) {
     val s = S; val r = etat(); val portee = rememberCoroutineScope(); val a by s.regie.activite.collectAsStateWithLifecycle(); val pensees by remember { s.base.fluxPensees(120) }.collectAsStateWithLifecycle(emptyList()); var decisions by rememberSaveable { mutableStateOf(false) }
     val vs by remember { s.base.fluxVideos() }.collectAsStateWithLifecycle(emptyList()); val prochaine = vs.filter { it.etape == Etape.PROGRAMMEE }.minByOrNull { it.publierLe ?: Long.MAX_VALUE }; val ds by remember { s.base.fluxDecisions() }.collectAsStateWithLifecycle(emptyList())
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    val liste = androidx.compose.foundation.lazy.rememberLazyListState(); val enHaut by remember { derivedStateOf { liste.firstVisibleItemIndex == 0 } }; val glisse by remember { derivedStateOf { liste.firstVisibleItemIndex > 0 || liste.firstVisibleItemScrollOffset > 0 } }
+    LaunchedEffect(enHaut) { haut.value = enHaut }
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), liste, contentPadding = PaddingValues(bottom = 24.dp)) {
         item { Scene(a, pensees.firstOrNull { it.genre == "pensee" }, reglages) }
         item { Column(Modifier.padding(horizontal = 18.dp)) {
             Etats(r)
@@ -110,6 +113,9 @@ private fun Direct(reglages: () -> Unit, video: (String) -> Unit) {
                 item(p.id) { Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 5.dp)) { Ligne(Temps.date(p.ts).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm")), T.petit, C.discret, Modifier.width(48.dp).padding(top = 3.dp))
                     if (p.genre == "pensee") Ligne(p.texte, T.corps, modifier = Modifier.weight(1f)) else Row(Modifier.weight(1f)) { Box(Modifier.padding(top = 8.dp, end = 9.dp).size(8.dp).background(C.accent, RoundedCornerShape(2.dp))); Ligne(p.texte, T.petit.copy(fontSize = 15.sp), C.discret) } } } }
         }
+    }
+    // Le texte ne passe jamais sous l'heure et les icônes du téléphone.
+    if (glisse) Spacer(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(if (enHaut) C.accent2 else C.fond))
     }
 }
 

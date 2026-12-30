@@ -57,13 +57,22 @@ object Masque {
 
 /** L'arbitre des parties entre copies : il lit les réponses et compte, sans jamais interpréter. */
 object Arbitre {
-    class Prise(val pense: String, val dit: String)
-    private fun apres(s: String, cle: String, fins: List<String>): String? { val i = s.indexOf(cle, ignoreCase = true); if (i < 0) return null; val r = s.substring(i + cle.length).trimStart(' ', ':', '*'); val f = fins.mapNotNull { x -> r.indexOf(x, ignoreCase = true).takeIf { it >= 0 } }.minOrNull() ?: r.length; return r.substring(0, f).trim(' ', '*', '\n', '"', '«', '»') }
-    fun prise(s: String): Prise = Prise(apres(s, "JE PENSE", listOf("JE DIS")).orEmpty().take(500), (apres(s, "JE DIS", listOf("JE PENSE", "JE VOTE")) ?: s.trim()).take(700).ifEmpty { "…" })
+    /** `aPart` : une réplique face caméra, que les spectateurs entendent et pas les autres copies. */
+    class Prise(val aPart: String, val dit: String)
+    /** Ce qui suit « CLE : », jusqu'à la prochaine étiquette en début de ligne : « si je dis… » au milieu d'une phrase n'en est pas une. */
+    private fun apres(s: String, cle: String, fins: List<String>): String? {
+        fun etiquette(k: String) = Regex("(?im)^[\\s*#>_-]*" + Regex.escape(k) + "[\\s*_]*:")
+        val r = etiquette(cle).find(s)?.let { s.substring(it.range.last + 1) } ?: s.indexOf(cle, ignoreCase = true).takeIf { it >= 0 }?.let { s.substring(it + cle.length) } ?: return null
+        val x = r.trimStart(' ', ':', '*'); val f = fins.mapNotNull { k -> if (k == "\n") x.indexOf('\n').takeIf { it >= 0 } else etiquette(k).find(x)?.range?.first }.minOrNull() ?: x.length
+        return sansGuillemets(x.substring(0, f).trim(' ', '*', '\n'))
+    }
+    /** Retire les guillemets qui entourent toute la réplique, jamais ceux d'une citation à l'intérieur. */
+    private fun sansGuillemets(x: String): String { for ((a, b) in listOf('«' to '»', '"' to '"', '“' to '”')) if (x.length > 1 && x.first() == a && x.last() == b && x.substring(1, x.length - 1).none { it == a || it == b }) return x.substring(1, x.length - 1).trim(); return x }
+    fun prise(s: String): Prise = Prise(apres(s, "AU PUBLIC", listOf("JE DIS")).orEmpty().take(500), (apres(s, "JE DIS", listOf("AU PUBLIC", "JE VOTE")) ?: s.trim()).take(700).ifEmpty { "…" })
     private fun n(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), "").trim()
     /** Le nom choisi, seulement s'il est dans la liste ; null = bulletin nul. */
     fun choix(s: String, cle: String, possibles: List<String>): String? {
-        val x = n(apres(s, cle, listOf("JE PENSE", "PARCE QUE", "\n")) ?: s.lines().lastOrNull { it.isNotBlank() }.orEmpty())
+        val x = n(apres(s, cle, listOf("AU PUBLIC", "PARCE QUE", "\n")) ?: s.lines().lastOrNull { it.isNotBlank() }.orEmpty())
         possibles.find { n(it) == x }?.let { return it }
         val vus = possibles.filter { p -> n(p).isNotEmpty() && Regex("(^| )" + Regex.escape(n(p)) + "( |$)").containsMatchIn(x) }
         return vus.maxByOrNull { it.length }?.takeIf { m -> vus.all { n(it) in n(m) } }

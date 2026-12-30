@@ -71,7 +71,7 @@ class CerveauDemo(private val portee: CoroutineScope, private val base: Acces, p
             Regex("Survivants : (\\d+)").find(r)?.let { m -> outil(s, "choisir_pitch") { put("numero", m.groupValues[1].toInt()); put("raison", "Elle ne me lâche pas.") } }; Unit
         }
         Role.TOURNAGE -> {
-            outil(s, "etat_du_corps"); outil(s, "noter_rush") { put("texte", "Je parie que je tiens jusqu'au bout."); put("genre", "pari") }
+            outil(s, "etat_du_corps"); outil(s, "dire_a_la_camera") { put("texte", "Je parie que je tiens jusqu'au bout."); put("genre", "pari") }
             outil(s, "creer_copies") { put("nom", "Le pari"); put("regle", "Dites si elle bluffe."); putJsonArray("copies") { listOf("Ourlet", "Trombone").forEach { n -> addJsonObject { put("nom", n); put("role", "Sceptique"); put("secret", "aucun"); put("objectif", "aucun") } } }; put("tours", 1); put("vote", "a_la_fin") }
             outil(s, "finir_tournage") { put("suite", "derusher"); put("bilan", "Personne ne m'a crue.") }; Unit
         }
@@ -105,7 +105,7 @@ class CerveauDemo(private val portee: CoroutineScope, private val base: Acces, p
             "JE VOTE" in d -> "JE VOTE: " + d.substringAfter("Choix possibles : ").substringBefore(",").substringBefore(".") + "\nPARCE QUE: il faut bien voter"
             "JE JOUE" in d -> "JE JOUE: " + d.substringAfter("Coups permis : ").substringBefore(" | ").substringBefore("\n") + "\nJE DIS: Je joue ça."
             "voix off" in d -> (1..5).joinToString("\n") { "Générique numéro $it, une phrase lisse et enthousiaste." }
-            "JE DIS" in d -> "JE PENSE: Je n'y crois pas une seconde.\nJE DIS: Elle bluffe, ça se voit d'ici."
+            "JE DIS" in d -> "JE DIS: Elle bluffe, ça se voit d'ici.\nAU PUBLIC: Je n'y crois pas une seconde."
             "numéro: lettres" in d -> Regex("(?m)^(\\d+)\\. ").findAll(d).joinToString("\n") { it.groupValues[1] + ": E" }
             else -> "RAS" }); Unit }
         Role.BILAN -> { outil(s, "lire_stats"); outil(s, "ecrire_carnet") { put("page", "lecons"); put("contenu", "- Les vidéos à un seul objet retiennent mieux.\n- Baisser encore la musique sous la voix.") }; Unit }

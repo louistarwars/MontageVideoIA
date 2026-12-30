@@ -178,6 +178,7 @@ class Regie(
         reglages.changer { it.copy(phase = Phase.PILOTES) }; humain.prevenir("Elle a changé", "Lis ce qu'elle est devenue, et ce qu'elle répond à ta critique. Elle prépare maintenant trois pilotes.", "refonte")
     }
     private suspend fun pilotes() {
+        outillage.tournage.retrouverChoixPerdus()
         while (currentCoroutineContext().isActive && !r.pause) {
             val ps = base.videos().filter { it.pilote && it.etape != Etape.JETEE && it.etape != Etape.GARDEE }
             // Sur YouTube, toujours en privé. Sans accord ou sans réseau, ils se regardent dans l'app.
@@ -202,7 +203,7 @@ class Regie(
             Motif.FINI, Motif.TOURS -> (s.fin?.texte?.takeIf { it.isNotBlank() && i.motif == Motif.FINI } ?: s.recu.toString()).ifBlank { throw CopieMuette("rien") }
             Motif.LIMITE, Motif.DEPENSE -> { buter(s, i); throw RefusOutil("Le forfait est épuisé pour l'instant. Tout ce qui est tourné est gardé : arrête-toi là, tu reprendras.") }
             Motif.INTERROMPU -> throw RefusOutil("La session est interrompue : arrête-toi.")
-            Motif.ECHEC -> throw CopieMuette(i.detail)
+            Motif.ECHEC, Motif.REFUS -> throw CopieMuette(i.detail)
         }
     }
 
@@ -237,6 +238,9 @@ class Regie(
         if (role == Role.TOURNAGE) { base.compter("tournages:$id", 1); if ((base.compteur("tournages:$id") ?: 0) > 12) { val assez = base.rushes(id).size >= 6; base.mettre(v.copy(etape = if (assez) Etape.DERUSHAGE else Etape.JETEE, erreur = if (assez) null else "jetée : le tournage n'a rien donné", majLe = t)); return assez } }
         val avant = etat(v); val i = session(role, v) ?: return false
         val w = base.video(id) ?: return false
+        // Refus de Claude : même si elle a avancé, on attend avant de rouvrir une session, de plus en plus longtemps.
+        if (i.motif == Motif.REFUS) { base.compter("refus:$id", 1); val k = (base.compteur("refus:$id") ?: 1).toInt(); base.mettre(w.copy(prochainEssai = t + minOf(H(12), H(1) / 2 shl minOf(k - 1, 5)), erreur = i.detail)); if (k == 3) humain.prevenir("Une vidéo coince", "Claude a refusé trois fois un passage de « ${w.titre} ».", w.id); return false }
+        if (i.motif == Motif.FINI) base.mettre(Compteur("refus:$id", 0))
         if (etat(w) != avant) { base.mettre(w.copy(echecs = 0, erreur = null)); return !i.coupee() && w.attente <= t && roleDe(w.etape) != null }
         if (i.motif == Motif.LIMITE || i.motif == Motif.DEPENSE || i.motif == Motif.INTERROMPU) return false
         val n = w.echecs + 1
@@ -257,6 +261,8 @@ class Regie(
         when (i.motif) {
             Motif.FINI, Motif.TOURS -> reglages.changer { it.copy(echecsCerveau = 0, cerveauPasAvant = 0) }
             Motif.LIMITE, Motif.DEPENSE -> buter(s, i)
+            // Un refus n'est pas une panne : on ne martèle pas, et on ne touche pas au compteur de liaison.
+            Motif.REFUS -> if (v == null) reglages.changer { it.copy(cerveauPasAvant = t + H(1) / 2) }
             Motif.ECHEC -> {
                 sessions().dire(s, "action", "Je m'arrête là : ${i.detail.take(300)}")
                 if (modele == "opus" && (s.fin?.tours ?: 0) <= 1 && Regex("model|opus", RegexOption.IGNORE_CASE).containsMatchIn(i.detail)) { reglages.changer { it.copy(opusIndisponibleJusqua = t + H(24 * 7)) }; return session(role, v, coms) }
@@ -293,7 +299,7 @@ class Regie(
         if (n.isNotEmpty()) {
             if (!cerveauLibre() || resteDuJour() <= 0) return
             val i = session(Role.COMMUNAUTE, null, n) ?: return
-            if (i.motif == Motif.LIMITE || i.motif == Motif.ECHEC || i.motif == Motif.INTERROMPU) return
+            if (i.motif == Motif.LIMITE || i.motif == Motif.ECHEC || i.motif == Motif.REFUS || i.motif == Motif.INTERROMPU) return
             n.forEach { c -> base.commentaire(c.id)?.takeIf { it.etat == "nouveau" }?.let { base.mettre(it.copy(tentatives = it.tentatives + 1, etat = if (it.tentatives >= 1) "ignore" else "nouveau", note = if (it.tentatives >= 1) "laissé de côté" else it.note)) } }
         }
         reglages.changer { it.copy(derniereCommunaute = t) }

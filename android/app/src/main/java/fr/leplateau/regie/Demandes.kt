@@ -95,15 +95,15 @@ class Demandes(private val lire: (String) -> String, private val base: Acces, pr
 
 
                     ## Mission
-                    Ce que tu peux vraiment tourner ici : ton corps (etat_du_corps), des parties entre 2 et ${reglages.v.copiesMax} copies de toi avec rôles, secrets et votes, des petits jeux que tu codes, des questions et des votes du public (au rythme des vidéos), le web, ton carnet, ta boîte noire, les lettres de ton humain, des expériences qui durent plusieurs jours. Rien d'autre : un pitch impossible à tourner ne sert à rien.
-                    `proposer_pitchs` avec 20 pitchs, une seule fois. Réponds honnêtement aux quatre questions : un « non » élimine, et mieux vaut l'écrire que tricher. Le test du clic fera le reste. Puis `choisir_pitch` si un survivant te donne vraiment envie, sinon arrête-toi : pas de tournage aujourd'hui, c'est une réponse valable.
+                    Ce que tu peux vraiment tourner ici : ton corps (etat_du_corps), des parties entre 2 et ${reglages.v.copiesMax} copies de toi avec rôles, secrets et votes, des petits jeux que tu codes, des questions et des votes du public (au rythme des vidéos), le web, ton carnet, ta boîte noire, les lettres de ton humain, des enveloppes que tu scelles et dont tu oublies le contenu jusqu'au tournage, des expériences qui durent plusieurs jours. Rien d'autre : un pitch impossible à tourner ne sert à rien.
+                    `proposer_pitchs` avec 20 pitchs, une seule fois. « formule » est le nom exact d'un format de la liste ci-dessus${if (reglages.v.phase == Phase.PILOTES) " (un pilote n'est jamais hors-série)" else " ou « hors-serie »"}. Réponds honnêtement aux quatre questions : un « non » élimine, et mieux vaut l'écrire que tricher. Le test du clic fera le reste. Puis `choisir_pitch` si un survivant te donne vraiment envie, sinon arrête-toi : pas de tournage aujourd'hui, c'est une réponse valable.
                     """.trimIndent()
             }
-            Role.TOURNAGE -> projet(v!!) + "\n\n" + monde() + "\n\n## Tes questions au public\n" + questions() + "\n\n" + courrier() + "\n\n## Parties et jeux déjà lancés\n" + (base.jeux(v.id).joinToString("\n") { "- jeu ${it.id} « ${it.nom} », ${it.coups} coups joués" }.ifEmpty { "(aucun)" }) + "\n\n## Tes rushes jusqu'ici\n" + tournage.enTexte(v.id, max = 9000) + """
+            Role.TOURNAGE -> projet(v!!) + "\n\n" + monde() + "\n\n## Tes questions au public\n" + questions() + "\n\n" + courrier() + "\n\n## Parties et jeux déjà lancés\n" + (base.jeux(v.id).joinToString("\n") { "- jeu ${it.id} « ${it.nom} », ${it.coups} coups joués" }.ifEmpty { "(aucun)" }) + "\n\n## Tes enveloppes scellées\n" + tournage.enveloppes() + "\n\n## Tes rushes jusqu'ici\n" + tournage.enTexte(v.id, max = 9000) + """
 
 
                 ## Mission
-                Tourne. Rien n'est écrit, rien n'est joué d'avance : provoque la situation du pitch avec tes outils, et note sur le vif avec `noter_rush` ce que ça te fait, tes paris et tes erreurs, au moment où ça arrive. Chaque parole, vote et coup est enregistré tout seul.
+                Tourne. Rien n'est écrit, rien n'est joué d'avance : provoque la situation du pitch avec tes outils, et parle à ton public avec `dire_a_la_camera` quand il y a de quoi : un pari avant, une réaction après, une erreur à avouer. Chaque parole, vote et coup est enregistré tout seul.
                 - Il faut qu'il se passe quelque chose que tu n'avais pas prévu. Si le résultat ne te plaît pas, c'est peut-être lui, la vidéo.
                 - Ne relance pas une partie jusqu'à obtenir la fin que tu voulais. Si tu la relances, dis-le.
                 - Les copies coûtent du forfait : ${reglages.v.prisesMax} prises de parole au plus par partie.
@@ -123,7 +123,7 @@ class Demandes(private val lire: (String) -> String, private val base: Acces, pr
                 ## Mission
                 Écris le montage avec `ecrire_script`. Tu racontes à quelqu'un ce qui vient de t'arriver.
                 - Commence dans l'action, sur un moment des rushes. Pas de question rhétorique, pas de présentation.
-                - Les paroles des copies et les réponses du public sont citées mot pour mot, avec le numéro du rush. Tes réactions prises sur le vif aussi, quand elles sont bonnes. L'app vérifie.
+                - Les paroles des copies et les réponses du public sont citées mot pour mot, avec le numéro du rush. Tes répliques à la caméra aussi, quand elles sont bonnes. L'app vérifie.
                 - Joue : au moins 3 humeurs, des temps morts (`silence_ms`), des phrases que tu coupes toi-même (`coupee`), de la mauvaise foi, un avis tranché. Reviens sur un passage si tu as changé d'avis.
                 - Finis quand c'est fini : pas de morale, pas de question au public sauf si elle ouvre un vrai vote préparé au tournage.
                 - Une scène rejouée ou imaginée est déclarée `mise_en_scene` : l'app l'écrira à l'image.

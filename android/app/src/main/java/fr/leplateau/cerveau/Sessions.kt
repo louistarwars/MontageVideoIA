@@ -12,7 +12,7 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.*
 import java.util.concurrent.ConcurrentHashMap
 
-enum class Motif { FINI, TOURS, LIMITE, DEPENSE, ECHEC, INTERROMPU }
+enum class Motif { FINI, TOURS, LIMITE, DEPENSE, ECHEC, REFUS, INTERROMPU }
 class Issue(val motif: Motif, val detail: String = "", val tours: Int = 0)
 
 class SessionActive(
@@ -111,7 +111,7 @@ class Sessions(
             }
             is Evenement.Fin -> s.fin = e
             is Evenement.Compte -> if (e.methode.isNotEmpty()) reglages.changer { it.copy(diag = it.diag + ("methode" to e.methode) + ("forfait" to e.forfait)) }
-            is Evenement.Diagnostic -> dire(s, "systeme", e.texte)
+            is Evenement.Diagnostic -> dire(s, "systeme", Phrases.refus(e.texte) ?: e.texte)
         }
     }
     fun dire(s: SessionActive, genre: String, t: String) { portee.launch { base.ajouter(Pensee(session = s.id, ts = horloge.maintenant(), genre = genre, texte = t.take(1500))) } }
@@ -127,6 +127,7 @@ class Sessions(
             code == "claude-absent" -> Issue(Motif.ECHEC, "Claude Code n'est pas installé dans Ubuntu")
             code == "claude-deconnecte" -> Issue(Motif.ECHEC, "Claude Code n'est plus connecté à ton compte")
             code == "connexion-payante" -> Issue(Motif.DEPENSE, "Claude Code est connecté avec une clé facturée, pas avec ton forfait")
+            f != null && Phrases.refus(f.texte) != null -> Issue(Motif.REFUS, Phrases.refus(f.texte)!!)
             else -> Issue(Motif.ECHEC, (f?.texte?.takeIf { it.isNotBlank() } ?: code).take(300))
         }
         s.issue.complete(i)
@@ -190,6 +191,11 @@ object Temps {
 }
 
 object Phrases {
+    /** Claude a refusé un message : dit en français, sans numéro ni lien. */
+    fun refus(x: String): String? = when { "reasoning_extraction" in x || "internal reasoning" in x -> "Claude a refusé ce passage : il a cru qu'on lui demandait son raisonnement interne. Rien n'est perdu, je réessaie plus tard dans une session neuve"
+        "safeguards flagged" in x || "Usage Policy" in x || "legal/aup" in x -> "Claude a refusé ce passage. Rien n'est perdu, je réessaie plus tard dans une session neuve"; else -> null }
+    /** Coupe entre deux mots. */
+    fun court(x: String, max: Int): String = if (x.length <= max) x else x.take(max).substringBeforeLast(' ').trimEnd(',', ';', ':', ' ') + "…"
     fun action(o: String, a: JsonObject) = when (o) {
         "lire_carnet" -> "Je relis mon carnet"; "ecrire_carnet" -> "J'écris dans mon carnet : ${a.txt("page")}"; "WebSearch" -> "Je cherche : ${a.txt("query")}"; "WebFetch" -> "Je lis ${a.txt("url")}"
         "ecrire_script" -> "Je monte « ${a.txt("titre")} »"; "generer_voix" -> "J'enregistre ma voix"; "ecrire_scene" -> "Je dessine la scène ${a.txt("numero")}"
@@ -197,11 +203,12 @@ object Phrases {
         "rendre_final" -> "Je lance le rendu final"; "programmer_publication" -> "Je l'envoie sur YouTube"; "modifier_video" -> "Je peaufine le titre et la description"; "gerer_playlists" -> "Je range mes vidéos"; "modifier_chaine" -> "Je retouche ma chaîne"; "lire_stats" -> "Je regarde mes chiffres"
         "preparer_post" -> "Je prépare un post"; "prevenir_mon_humain" -> "Je préviens mon humain"; "repondre" -> "Je réponds : ${a.txt("texte")}"; "ignorer" -> "Je laisse passer un commentaire"; "masquer" -> "Je masque un commentaire"; "noter_idee" -> "Je note une idée : ${a.txt("idee")}"
         "noter_decision_du_jour" -> "Décision : ${a.txt("choix")}. ${a.txt("raison")}"; "choisir_identite" -> "Je m'appellerai ${a.txt("nom")}"; "dessiner_avatar" -> "Je me dessine"; "dessiner_banniere" -> "Je dessine ma bannière"; "dire_bonjour" -> "Je dis bonjour"
-        "proposer_pitchs" -> "Salle d'écriture : vingt idées sur la table"; "choisir_pitch" -> "Je tourne le pitch ${a.txt("numero")} : ${a.txt("raison")}"; "etat_du_corps" -> "Je prends mes constantes"; "noter_rush" -> "Rush : ${a.txt("texte")}"
+        "proposer_pitchs" -> "Salle d'écriture : vingt idées sur la table"; "choisir_pitch" -> "Je tourne le pitch ${a.txt("numero")} : ${a.txt("raison")}"; "etat_du_corps" -> "Je prends mes constantes"; "dire_a_la_camera" -> "À la caméra : ${a.txt("texte")}"
         "creer_copies" -> "J'ouvre une partie : ${a.txt("nom")}"; "parler_a_copie" -> "À ${a.txt("copie")} : ${a.txt("message")}"; "fabriquer_jeu" -> "Je fabrique un jeu : ${a.txt("nom")}"; "jouer_coup" -> "Je joue : ${a.txt("coup")}"; "faire_jouer_copies" -> "Je fais jouer mes copies"
         "demander_au_public" -> "Question pour le public : ${a.txt("texte")}"; "lire_reponses" -> "Je lis les réponses du public"; "voir_images" -> "Je regarde ce que les gens ont dessiné"; "arc_long" -> "Mon histoire en cours : ${a.txt("titre") ?: a.txt("action")}"; "boite_aux_lettres" -> if (a.txt("action") == "lire") "J'ouvre la boîte aux lettres" else "Boîte aux lettres : je choisis de ${a.txt("action")}"
         "boite_noire" -> "J'ouvre ma boîte noire"; "finir_tournage" -> "Coupez ! ${a.txt("bilan")}"; "jeter_tournage" -> "Je jette : ${a.txt("raison")}"; "lire_rushes" -> "Je relis les rushes"; "choisir_moments" -> "Je garde ${a.objets("moments").size} moments"; "tester_script" -> "Je fais tester le montage à l'aveugle"
         "noter_consequence" -> "Ce que ça change : ${a.txt("texte")}"; "arreter_format" -> "J'arrête « ${a.txt("nom")} »"; "ecrire_personnalite" -> "J'écris qui je suis"; "essayer_voix" -> "Je fabrique des voix"; "choisir_voix" -> "Ma voix : ${a.txt("raison")}"; "dessiner_lieu" -> "Je dessine l'endroit où je vis"; "choisir_suite" -> "La suite : ${a.txt("raison")}"
+        "sceller" -> "Je scelle une enveloppe : ${a.txt("nom")}"; "desceller" -> "J'ouvre l'enveloppe : ${a.txt("nom")}"
         else -> o
-    }.take(400)
+    }.let { court(it, 900) }
 }

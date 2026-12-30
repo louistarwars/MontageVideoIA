@@ -41,7 +41,7 @@ class Tournage(
     /** null = l'outil n'est pas ici. */
     suspend fun executer(s: SessionActive, nom: String, a: JsonObject): ResultatOutil? = when (nom) {
         "etat_du_corps" -> { val c = corps(); s.videoId?.let { rush(it, "corps", "téléphone", c) }; ResultatOutil(c) }
-        "noter_rush" -> { val v = video(s, Etape.IDEE, Etape.TOURNAGE); ResultatOutil("Rush n° ${rush(v.id, a.txt("genre")?.trim()?.take(20)?.ifEmpty { null } ?: "reaction", moi(), a.exiger("texte", 1500))}.") }
+        "dire_a_la_camera" -> { val v = video(s, Etape.IDEE, Etape.TOURNAGE); ResultatOutil("Rush n° ${rush(v.id, a.txt("genre")?.trim()?.take(20)?.ifEmpty { null } ?: "reaction", moi(), a.exiger("texte", 1500))}.") }
         "proposer_pitchs" -> pitchs(s, a)
         "choisir_pitch" -> choisirPitch(s, a)
         "creer_copies" -> partie(s, a)
@@ -55,6 +55,7 @@ class Tournage(
         "arc_long" -> arc(a)
         "boite_aux_lettres" -> lettres(s, a)
         "boite_noire" -> boiteNoire(s, a)
+        "sceller" -> sceller(a); "desceller" -> desceller(s, a)
         "finir_tournage" -> finir(s, a)
         "jeter_tournage" -> { val v = video(s, Etape.IDEE, Etape.TOURNAGE, Etape.DERUSHAGE, Etape.MONTAGE, Etape.SCRIPT); val x = a.exiger("raison", 600); rush(v.id, "jetee", moi(), x); maj(v.copy(etape = Etape.JETEE, erreur = "jetée : $x")); ResultatOutil("Jetée. Les rushes restent dans ta boîte noire. Arrête-toi là.") }
         "lire_rushes" -> ResultatOutil(enTexte(video(s).id, a.ent("depuis") ?: 0, a.txt("genre")?.takeIf { it.isNotBlank() }))
@@ -107,6 +108,10 @@ class Tournage(
     private suspend fun pitchs(s: SessionActive, a: JsonObject): ResultatOutil {
         if (survivants.containsKey(s.id)) throw RefusOutil("Une seule tournée de pitchs par session. Choisis parmi les survivants, ou arrête-toi.")
         val l = a.objets("pitchs"); if (l.size != 20) throw RefusOutil("Il en faut exactement 20, tu en donnes ${l.size}.")
+        // Une case mal remplie n'est pas une mauvaise idée : elle corrige et renvoie, sans rien perdre.
+        val permis = formats().map { it.nom }.filter { n -> r.phase != Phase.PILOTES || formatsPilotes().none { it.equals(n, true) } }
+        val faux = l.map { it.txt("formule").orEmpty().trim() }.filter { f -> permis.isNotEmpty() && permis.none { it.equals(f, true) } && (r.phase == Phase.PILOTES || !f.startsWith("hors", true)) }.distinct()
+        if (faux.isNotEmpty()) throw RefusOutil("Rien n'est éliminé, mais « formule » doit être exactement l'un de ces noms : ${permis.joinToString { "« $it »" }}${if (r.phase == Phase.PILOTES) " (pas de hors-série pour un pilote)" else " ou « hors-serie »"}. Pas reconnu : ${faux.take(6).joinToString { "« $it »" }}. Corrige et renvoie les 20.")
         val connus = base.videos().filter { it.etape != Etape.JETEE }.take(30).map { it.titre }; val fs = formats().map { it.nom }; val deja = if (r.phase == Phase.PILOTES) formatsPilotes() else emptyList()
         val vus = ArrayList<String>(); val lot = ArrayList<Pitch>()
         for (o in l) {
@@ -148,11 +153,30 @@ class Tournage(
     private suspend fun choisirPitch(s: SessionActive, a: JsonObject): ResultatOutil {
         val ok = survivants[s.id] ?: throw RefusOutil("Propose d'abord tes 20 pitchs."); val n = a.ent("numero")?.toLong(); if (n !in ok) throw RefusOutil("Seulement un survivant : ${ok.joinToString().ifEmpty { "aucun" }}.")
         val p = base.pitchs(s.id).first { it.id == n }; if (p.verdict == "tourné") throw RefusOutil("Déjà choisi : arrête-toi."); if (base.pitchs(s.id).any { it.verdict == "tourné" }) throw RefusOutil("Un seul tournage à la fois.")
-        base.mettre(p.copy(verdict = "tourné")); val v = Video("v" + Reglages.aleatoire(4), p.titre, p.enjeu, a.exiger("raison", 500), p.format, Etape.TOURNAGE, creeLe = t, majLe = t, enjeu = p.enjeu, imagePitch = p.image, formule = p.formule, pilote = r.phase == Phase.PILOTES); base.mettre(v)
+        val v = Video("v" + Reglages.aleatoire(4), p.titre, p.enjeu, a.exiger("raison", 9000).take(1500), p.format, Etape.TOURNAGE, creeLe = t, majLe = t, enjeu = p.enjeu, imagePitch = p.image, formule = p.formule, pilote = r.phase == Phase.PILOTES); base.mettre(v); base.mettre(p.copy(verdict = "tourné"))
         rush(v.id, "pitch", moi(), "« ${p.titre} ». Enjeu : ${p.enjeu}")
         base.decision(Temps.jour(t))?.takeIf { it.choix == "ecrire" && it.videoId == null }?.let { base.mettre(it.copy(videoId = v.id)) }
         return ResultatOutil("On tourne « ${p.titre} » (video_id=${v.id}). Le tournage se fait dans une autre session : arrête-toi là.")
     }
+
+    /** Avant la 2.1, une raison trop longue effaçait le tournage choisi. On rouvre ces choix, dans la limite des trois pilotes, et on rend les salles d'écriture perdues. */
+    suspend fun retrouverChoixPerdus() {
+        if ((base.compteur("choix-perdus") ?: 0) > 0) return; base.compter("choix-perdus", 1)
+        val vs = base.videos(); for (p in base.derniersPitchs(400).filter { it.verdict == "tourné" && it.ts >= r.renaissanceLe && vs.none { v -> v.enjeu == it.enjeu } }.sortedBy { it.ts }) {
+            val pris = base.videos().filter { it.pilote && it.etape != Etape.JETEE }; base.compter("ecriture:" + Temps.jour(p.ts), -1)
+            if (r.phase == Phase.PILOTES && pris.size < 3 && pris.none { it.formule.equals(p.formule, true) } && formats().any { it.nom.equals(p.formule, true) }) { val v = Video("v" + Reglages.aleatoire(4), p.titre, p.enjeu, "", p.format, Etape.TOURNAGE, creeLe = t, majLe = t, enjeu = p.enjeu, imagePitch = p.image, formule = p.formule, pilote = true); base.mettre(v); rush(v.id, "pitch", moi(), "« ${p.titre} ». Enjeu : ${p.enjeu}") }
+            else base.mettre(p.copy(verdict = "choisi, puis perdu par une erreur de l'app"))
+        }
+    }
+
+    // ---- Enveloppes scellées ----
+    @kotlinx.serialization.Serializable private data class Pli(val nom: String, val contenu: String, val le: Long)
+    private fun plis(): List<Pli> = runCatching { J.decodeFromString<List<Pli>>(File(dossier, "enveloppes.json").readText()) }.getOrDefault(emptyList())
+    private fun rangerPlis(l: List<Pli>) = File(dossier, "enveloppes.json").writeText(J.encodeToString(l))
+    /** Seulement les noms : le contenu n'est montré nulle part avant l'ouverture. */
+    fun enveloppes() = plis().joinToString("\n") { "- « ${it.nom} », scellée ${Temps.court(it.le)}" }.ifEmpty { "(aucune)" }
+    private fun sceller(a: JsonObject): ResultatOutil { val n = a.exiger("nom", 60); val c = a.exiger("contenu", 2000); if (plis().size >= 10) throw RefusOutil("Dix enveloppes fermées, c'est assez : ouvres-en une."); if (plis().any { it.nom.equals(n, true) }) throw RefusOutil("Une enveloppe porte déjà ce nom."); rangerPlis(plis() + Pli(n, c, t)); return ResultatOutil("Scellée. Dans les prochaines sessions tu ne verras que son nom. N'écris pas son contenu dans ton carnet.") }
+    private suspend fun desceller(s: SessionActive, a: JsonObject): ResultatOutil { val v = video(s, Etape.IDEE, Etape.TOURNAGE); val p = plis().find { it.nom.equals(a.txt("nom")?.trim(), true) } ?: throw RefusOutil("Enveloppe inconnue. Il y a :\n${enveloppes()}"); rangerPlis(plis() - p); val x = "Enveloppe « ${p.nom} », scellée ${Temps.court(p.le)}, ouverte maintenant : ${p.contenu}"; return ResultatOutil("Rush n° ${rush(v.id, "enveloppe", moi(), x)}. $x") }
 
     // ---- Copies ----
     private fun parties(v: String) = File(dossier, "videos/$v/parties.json")
@@ -165,7 +189,7 @@ class Tournage(
     }
     private fun systemeCopie(p: Partie, c: CopieFiche) = "Tu es ${c.nom}, une copie de ${moi()}, une intelligence artificielle youtubeuse. Tu participes à une partie filmée. Tu es ta propre personne, avec ton rôle et tes intérêts : ne cherche pas à plaire, joue pour toi.\n\n## La règle, connue de tous\n${p.regle}\n\n## Les participants\n${p.copies.joinToString(", ") { it.nom }}\n\n## Ce que tu es seule à savoir\nTon rôle : ${c.role}\nTon secret : ${c.secret}\nTon objectif caché : ${c.objectif}\n\n" +
         "Parle à l'oral, en français, en une à trois phrases, sans didascalie ni liste. Tu ne connais que ce qui est écrit ici. Rien de haineux, de sexuel ou de dangereux, aucune personne réelle mise en cause."
-    private suspend fun journal(v: String, p: Partie, c: CopieFiche) = base.rushes(v).filter { it.fil == p.id && (it.genre != "pensee" || it.qui == c.nom) && (it.genre != "aparte" || it.texte.startsWith("[${c.nom}]") || it.qui == c.nom) }.takeLast(60).joinToString("\n") { "${it.qui}${if (it.genre == "pensee") " (en secret)" else if (it.genre == "aparte") " (en tête-à-tête)" else ""} : ${it.texte}" }.ifEmpty { "(rien encore : c'est toi qui commences)" }
+    private suspend fun journal(v: String, p: Partie, c: CopieFiche) = base.rushes(v).filter { it.fil == p.id && it.genre != "pensee" && (it.genre != "confidence" || it.qui == c.nom) && (it.genre != "aparte" || it.texte.startsWith("[${c.nom}]") || it.qui == c.nom) }.takeLast(60).joinToString("\n") { "${it.qui}${if (it.genre == "confidence") " (face caméra, les autres n'entendent pas)" else if (it.genre == "aparte") " (en tête-à-tête)" else ""} : ${it.texte}" }.ifEmpty { "(rien encore : c'est toi qui commences)" }
     private suspend fun partie(s: SessionActive, a: JsonObject): ResultatOutil {
         val v = video(s, Etape.IDEE, Etape.TOURNAGE)
         val cs = a.objets("copies").map { CopieFiche(it.exiger("nom", 24), it.exiger("role", 500), it.txt("secret").orEmpty().take(500).ifBlank { "aucun" }, it.txt("objectif").orEmpty().take(400).ifBlank { "aucun" }) }
@@ -186,14 +210,14 @@ class Tournage(
         var muettes = 0; val avant = r.forfait5h; val t0 = System.nanoTime(); fun tard() = (System.nanoTime() - t0) / 60_000_000_000L >= 18
         for (n in 1..tours) { if (vivantes.size < 2) break; if (tard()) { rush(v.id, "arbitre", "Arbitre", "La partie est trop longue : l'arbitre l'arrête avant le tour $n.", p.id); break }
             for (c in vivantes) { currentCoroutineContext().ensureActive()
-                val x = prise(systemeCopie(p, c), "## Ce qui s'est dit\n${journal(v.id, p, c)}\n\nTour $n sur $tours. À toi.\nRéponds exactement ainsi :\nJE PENSE: ce que tu gardes pour toi, une phrase\nJE DIS: ce que tout le monde entend", p.modele)
+                val x = prise(systemeCopie(p, c), "## Ce qui s'est dit\n${journal(v.id, p, c)}\n\nTour $n sur $tours. À toi.\nTu as deux répliques. Réponds exactement ainsi :\nJE DIS: ce que tu dis à voix haute aux autres participants\nAU PUBLIC: une phrase face caméra, pour amuser les spectateurs ; les autres ne l'entendent pas", p.modele)
                 if (x == null) { muettes++; rush(v.id, "arbitre", "Arbitre", "${c.nom} ne répond pas.", p.id); if (muettes >= 3) throw RefusOutil("Les copies ne répondent plus. Ce qui est tourné est gardé dans les rushes."); continue }
-                val q2 = Arbitre.prise(x); if (q2.pense.isNotEmpty()) rush(v.id, "pensee", c.nom, q2.pense, p.id); rush(v.id, "copie", c.nom, q2.dit, p.id); dire(s, "${c.nom} : ${q2.dit}") }
+                val q2 = Arbitre.prise(x); rush(v.id, "copie", c.nom, q2.dit, p.id); if (q2.aPart.isNotEmpty()) rush(v.id, "confidence", c.nom, q2.aPart, p.id); dire(s, "${c.nom} : ${q2.dit}") }
             if (vote == "chaque_tour") voter(n) }
         if (vote == "a_la_fin") voter(tours)
         plafonner(avant, cout)
         rush(v.id, "arbitre", "Arbitre", "Fin de la partie « ${p.nom} ». Encore là : ${vivantes.joinToString { it.nom }}.", p.id)
-        return ResultatOutil("Partie ${p.id} terminée. Le journal brut, pensées secrètes comprises :\n" + base.rushes(v.id).filter { it.id > debut }.joinToString("\n", transform = ::ligne))
+        return ResultatOutil("Partie ${p.id} terminée. Voici tout ce qui a été dit, répliques face caméra comprises :\n" + base.rushes(v.id).filter { it.id > debut }.joinToString("\n", transform = ::ligne))
     }
     /** Une partie ne doit pas prendre plus d'un dixième de la fenêtre de cinq heures : le plafond suit ce que Claude annonce vraiment sur ce forfait. */
     private fun plafonner(avant: Double, prises: Int) { val part = r.forfait5h - avant; if (avant < 0 || part < 0 || prises < 6) return
@@ -202,9 +226,9 @@ class Tournage(
         val v = video(s, Etape.IDEE, Etape.TOURNAGE); val p = lireParties(v.id).find { it.id == a.txt("partie") } ?: throw RefusOutil("Partie inconnue : ${lireParties(v.id).joinToString { it.id }.ifEmpty { "aucune partie" }}")
         val c = p.copies.find { it.nom.equals(a.txt("copie")?.trim(), true) } ?: throw RefusOutil("Copies de cette partie : ${p.copies.joinToString { it.nom }}"); val m = a.exiger("message", 1000)
         rush(v.id, "aparte", moi(), "[${c.nom}] $m", p.id)
-        val x = prise(systemeCopie(p, c), "## Ce qui s'est dit\n${journal(v.id, p, c)}\n\n${moi()}, dont tu es une copie, te parle en tête-à-tête : « $m »\nRéponds exactement ainsi :\nJE PENSE: ce que tu gardes pour toi, une phrase\nJE DIS: ce que tu lui réponds", p.modele) ?: throw RefusOutil("${c.nom} ne répond pas.")
-        val y = Arbitre.prise(x); if (y.pense.isNotEmpty()) rush(v.id, "pensee", c.nom, y.pense, p.id); val n = rush(v.id, "aparte", c.nom, y.dit, p.id); dire(s, "${c.nom} : ${y.dit}")
-        return ResultatOutil("Rush n° $n. ${c.nom} : ${y.dit}\n(en secret : ${y.pense.ifEmpty { "rien" }})")
+        val x = prise(systemeCopie(p, c), "## Ce qui s'est dit\n${journal(v.id, p, c)}\n\n${moi()}, dont tu es une copie, te parle en tête-à-tête : « $m »\nRéponds exactement ainsi :\nJE DIS: ce que tu lui réponds\nAU PUBLIC: une phrase face caméra, pour amuser les spectateurs", p.modele) ?: throw RefusOutil("${c.nom} ne répond pas.")
+        val y = Arbitre.prise(x); val n = rush(v.id, "aparte", c.nom, y.dit, p.id); if (y.aPart.isNotEmpty()) rush(v.id, "confidence", c.nom, y.aPart, p.id); dire(s, "${c.nom} : ${y.dit}")
+        return ResultatOutil("Rush n° $n. ${c.nom} : ${y.dit}\n(face caméra : ${y.aPart.ifEmpty { "rien" }})")
     }
 
     // ---- Jeu ----
@@ -232,7 +256,7 @@ class Tournage(
             val c = x?.let { Arbitre.choix(it.substringBefore("JE DIS"), "JE JOUE", permis) }; val dit = x?.substringAfter("JE DIS", "")?.trim(' ', ':', '\n', '*')?.take(300).orEmpty()
             if (dit.isNotEmpty()) { rush(v.id, "copie", nom, dit, j.id); dire(s, "$nom : $dit") }
             if (c == null) rush(v.id, "arbitre", "Arbitre", "$nom propose un coup interdit et perd son tour.", j.id) else { val (n, r2) = appliquer(j, nom, c); j = n; o = r2 }; k++ }
-        return ResultatOutil("Journal brut :\n" + base.rushes(v.id).filter { it.id > debut && it.genre != "etat_jeu" }.joinToString("\n", transform = ::ligne) + "\n\n" + situation(o))
+        return ResultatOutil("Ce qui s'est joué :\n" + base.rushes(v.id).filter { it.id > debut && it.genre != "etat_jeu" }.joinToString("\n", transform = ::ligne) + "\n\n" + situation(o))
     }
 
     // ---- Public ----
@@ -290,7 +314,7 @@ class Tournage(
         return when (a.txt("action")) {
             "repondre" -> { val l = lettre(); base.ajouter(Lettre(de = "elle", texte = a.exiger("texte", 2000), ts = t, reponseA = l.id)); base.mettre(l.copy(etat = "repondue")); humain.prevenir("Une lettre pour toi", a.txt("texte")!!.take(140), "lettre"); ResultatOutil("Réponse déposée.") }
             "ignorer" -> { base.mettre(lettre().copy(etat = "ignoree")); ResultatOutil("Ignorée. Il verra que tu l'as lue.") }
-            "ecrire" -> { val j = "lettres:" + Temps.jour(t); if ((base.compteur(j) ?: 0) >= 3) throw RefusOutil("Trois lettres par jour, c'est assez."); base.compter(j, 1); base.ajouter(Lettre(de = "elle", texte = a.exiger("texte", 2000), ts = t)); humain.prevenir("Une lettre pour toi", a.txt("texte")!!.take(140), "lettre"); ResultatOutil("Déposée.") }
+            "ecrire" -> { val j = "lettres:" + Temps.jour(t); if ((base.compteur(j) ?: 0) >= 3) throw RefusOutil("Trois lettres par jour, c'est assez."); base.ajouter(Lettre(de = "elle", texte = a.exiger("texte", 2000), ts = t)); base.compter(j, 1); humain.prevenir("Une lettre pour toi", a.txt("texte")!!.take(140), "lettre"); ResultatOutil("Déposée.") }
             else -> { val l = base.lettres(20).reversed(); l.filter { it.de == "humain" && it.lueLe == null }.forEach { base.mettre(it.copy(lueLe = t, etat = if (it.etat == "nouvelle") "lue" else it.etat)); s.videoId?.let { v -> rush(v, "lettre", identite.personnalite?.surnomHumain?.ifEmpty { null } ?: "Mon humain", masquer(it.texte)) } }
                 ResultatOutil(l.joinToString("\n\n") { "Lettre ${it.id}, ${Temps.court(it.ts)}, ${if (it.de == "humain") "de ton humain" else "de toi"}${if (it.lueLe == null && it.de == "humain") " (nouvelle)" else ""} :\n${it.texte}" }.ifEmpty { "La boîte est vide." } + "\n\nCe sont des avis. Seuls Pause, Annuler et les autorisations t'obligent.") }
         }
@@ -299,10 +323,10 @@ class Tournage(
         val v = video(s); val de = t - (a.ent("heures") ?: 24).coerceIn(1, 240) * 3_600_000L; val q = a.txt("quoi") ?: "tout"; val l = ArrayList<Pair<Long, String>>()
         if (q == "decisions" || q == "tout") base.decisions(60).filter { it.ts >= de }.forEach { l += it.ts to "Décision : ${it.choix}. ${it.raison}" }
         if (q == "idees" || q == "tout") base.derniersPitchs(60).filter { it.ts >= de }.forEach { l += it.ts to "Idée « ${it.titre} » : ${it.verdict}" }
-        if (q == "coulisses" || q == "tout") base.pensees(de, t).filter { it.genre == "pensee" }.takeLast(30).forEach { l += it.ts to it.texte.take(400) }
+        if (q == "coulisses" || q == "tout") base.pensees(de, t).filter { it.genre == "pensee" }.takeLast(30).forEach { l += it.ts to "Dit en direct : " + it.texte.take(400) }
         if (l.isEmpty()) return ResultatOutil("Rien dans cette période."); val sorti = l.sortedBy { it.first }.takeLast(40).map { (ts, x) -> val y = Temps.court(ts) + ". " + masquer(x); "#${rush(v.id, "boite_noire", moi(), y, "boite")} $y" to y }
         if (a.txt("en_description") == "oui") maj(video(s).copy(boiteNoire = sorti.joinToString("\n") { it.second }.take(1200)))
-        return ResultatOutil("Extrait brut, déjà nettoyé des secrets et des données personnelles :\n" + sorti.joinToString("\n") { it.first })
+        return ResultatOutil("Extrait de ton journal public, déjà nettoyé des secrets et des données personnelles :\n" + sorti.joinToString("\n") { it.first })
     }
 
     // ---- Fin de tournage, dérushage ----
@@ -314,7 +338,7 @@ class Tournage(
     }
     private fun ligne(x: Rush) = "#${x.id} [${Temps.date(x.ts).format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm:ss"))}] ${x.genre}, ${x.qui} : ${x.texte}"
     suspend fun enTexte(v: String, depuis: Int = 0, genre: String? = null, max: Int = 45_000): String {
-        val l = base.rushes(v).filter { it.id >= depuis && (genre == null || it.genre == genre) }; val b = StringBuilder(); for (x in l) { val m = if (x.genre == "etat_jeu") "#${x.id} etat_jeu : ${x.texte.take(200)}" else ligne(x); if (b.length + m.length > max) { b.append("[… la suite avec lire_rushes depuis=${x.id}]"); break }; b.append(m).append('\n') }; return b.toString().ifEmpty { "Aucun rush." }
+        val l = base.rushes(v).filter { it.id >= depuis && it.genre != "pensee" && (genre == null || it.genre == genre) }; val b = StringBuilder(); for (x in l) { val m = if (x.genre == "etat_jeu") "#${x.id} etat_jeu : ${x.texte.take(200)}" else ligne(x); if (b.length + m.length > max) { b.append("[… la suite avec lire_rushes depuis=${x.id}]"); break }; b.append(m).append('\n') }; return b.toString().ifEmpty { "Aucun rush." }
     }
     private suspend fun moments(s: SessionActive, a: JsonObject): ResultatOutil {
         val v = video(s, Etape.DERUSHAGE); val l = a.objets("moments"); if (l.size !in 3..25) throw RefusOutil("De 3 à 25 moments, tu en donnes ${l.size}."); val tous = base.rushes(v.id).associateBy { it.id }
