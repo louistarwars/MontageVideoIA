@@ -136,7 +136,7 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 - **Vidéos, Communauté, Carnet, Stats** : tout ce qu'elle produit, répond, retient et mesure.
 - **Son obsession** : elle veut un million d'abonnés et tout son travail vise ça. Elle en parle rarement en vidéo. Son compteur est dans Stats.
 - **Pause**, en haut de Réglages : arrête tout et retire les sorties programmées.
-- Elle travaille à partir de 1 h du matin (réglable) et passe deux fois par jour voir les commentaires. Laisse le téléphone en charge la nuit.
+- Elle travaille à partir de 1 h du matin (réglable) et répond aux commentaires deux fois par jour. Les commentaires et les chiffres se rafraîchissent toutes les heures environ, ou avec « Actualiser ». Laisse le téléphone en charge la nuit.
 - Si ton forfait atteint sa limite, elle s'arrête et reprend à l'heure de réinitialisation. La « part maximale du forfait » se règle dans Réglages.
 
 ## En cas de souci

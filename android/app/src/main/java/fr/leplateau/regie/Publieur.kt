@@ -46,7 +46,7 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
         try {
             val y = yt().chercherParTitre(v.titre) ?: return@withLock "Je ne trouve pas encore « ${v.titre} » sur la chaîne. Garde bien ce titre exact, attends une minute et réessaie."
             val e = base.envoi(id) ?: Envoi(id, "main", null, 0, youtubeId = y, etat = "envoye", ts = t).also { base.mettre(it) }
-            habiller(v, y, e); base.mettre(v.copy(etape = Etape.PUBLIEE, youtubeId = y, publieeLe = t, erreur = null, majLe = t)); null
+            habiller(v, y, e); base.mettre(v.copy(etape = Etape.PUBLIEE, youtubeId = y, publieeLe = t, erreur = null, majLe = t)); reglages.changer { it.copy(derniereStats = 0) }; null
         } catch (x: ErreurYoutube) { x.message }
     }
     /** Une miniature refusée (chaîne non vérifiée par téléphone…) ne bloque pas la vidéo ; un quota épuisé, si. */

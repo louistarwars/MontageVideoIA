@@ -97,7 +97,7 @@ class Regie(
 
     private suspend fun intelligence() {
         if (r.identite == null || !r.identiteConfirmee) return
-        if (t - r.derniereStats > H(20)) { youtube { mesurer() }; reglages.changer { it.copy(derniereStats = t) } }
+        if (t - r.derniereStats > H(1)) youtube { observer() }
         communaute()
         val d = Temps.date(t)
         if (!cerveauLibre()) return
@@ -158,9 +158,11 @@ class Regie(
     }
 
     private suspend fun communaute() {
-        val d = Temps.date(t); val creneau = r.heuresCommunaute.filter { it <= d.hour }.maxOrNull() ?: return
-        val debut = d.toLocalDate().atTime(creneau, 0).atZone(Temps.zone).toInstant().toEpochMilli()
-        if (r.derniereCommunaute >= debut) return
+        if (!maintenant) {
+            val d = Temps.date(t); val creneau = r.heuresCommunaute.filter { it <= d.hour }.maxOrNull() ?: return
+            val debut = d.toLocalDate().atTime(creneau, 0).atZone(Temps.zone).toInstant().toEpochMilli()
+            if (r.derniereCommunaute >= debut) return
+        }
         // L'app regarde elle-même ; l'IA n'est réveillée que s'il y a du nouveau.
         if (r.chaineId.isEmpty() && r.mode != ModeYoutube.SIMULATION) return
         if (!youtube { base.decouvrir(yt().commentaires(r.chaineId)) }) return
@@ -173,6 +175,15 @@ class Regie(
         }
         reglages.changer { it.copy(derniereCommunaute = t) }
     }
+
+    /** Chiffres et commentaires, sans réveiller l'IA : quelques unités de quota par heure. Faux si rien n'est encore en ligne. */
+    private suspend fun observer(): Boolean {
+        if (!mesurer()) return false
+        if (r.chaineId.isNotEmpty() || r.mode == ModeYoutube.SIMULATION) base.decouvrir(yt().commentaires(r.chaineId))
+        reglages.changer { it.copy(derniereStats = t) }; return true
+    }
+    /** À la demande de l'humain. Renvoie ce qu'il doit savoir. */
+    suspend fun actualiser(): String = try { if (observer()) "À jour. YouTube met parfois un moment à compter un abonné ou à montrer un commentaire." else "Aucune vidéo n'est notée en ligne. Si tu en as posté une, ouvre sa page et touche « C'est en ligne »." } catch (e: ErreurYoutube) { "YouTube : ${e.message}" }
 
     private suspend fun mesurer(): Boolean {
         val vs = base.videosA(Etape.PUBLIEE); if (vs.isEmpty()) return false

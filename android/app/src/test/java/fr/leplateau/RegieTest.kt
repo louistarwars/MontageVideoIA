@@ -82,6 +82,11 @@ class RegieTest {
     @Test fun `modes reel prive et publication`() = banc { val v = prete("a"); s.regie.battement(); assertEquals(Etape.PROGRAMMEE, base.video("a")!!.etape); s.regie.changerMode(ModeYoutube.PRIVE); assertEquals("la démo reste en simulation", ModeYoutube.SIMULATION, s.reglages.v.mode)
         s.reglages.changer { it.copy(cerveauDemo = false) }; s.regie.changerMode(ModeYoutube.PRIVE); base.video("a")!!.let { assertEquals(Etape.PRETE, it.etape); assertNull(it.youtubeId) }; assertNull(base.envoi("a")); assertEquals(v.fichier, base.video("a")!!.fichier) }
 
+    @Test fun `chiffres et commentaires sans attendre`() = banc { naitre(); assertTrue(s.regie.actualiser().contains("C'est en ligne")); s.regie.battement(); assertEquals(-1L, s.reglages.v.abonnes)
+        base.mettre(prete("a", "Ma vidéo").copy(etape = Etape.A_POSTER)); s.fauxYoutube.posterALaMain("Ma vidéo"); assertNull(s.publieur.posteeALaMain("a")); horloge.avancer(48.0)
+        assertTrue(s.regie.actualiser().startsWith("À jour")); assertTrue(s.reglages.v.abonnes > 0); assertTrue(base.fluxCommentaires().first().isNotEmpty())
+        s.fauxYoutube.panne = Panne.RESEAU; assertTrue(s.regie.actualiser().startsWith("YouTube")) }
+
     @Test fun `plusieurs decisions, une seule sortie`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; for (i in listOf("a", "b")) base.mettre(prete(i).copy(etape = Etape.PRETE))
         suspend fun publier(n: String, v: String) = try { s.sessions.appeler(SessionActive(n, Role.DECISION, null, "sonnet", 5, "", ""), "noter_decision_du_jour", args("choix" to "publier", "raison" to "oui", "video_id" to v)); "" } catch (e: RefusOutil) { e.message!! }
         assertEquals("", publier("s-1", "a")); assertTrue(publier("s-1", "b").contains("déjà notée")); assertTrue(publier("s-2", "b").contains("Une sortie par jour")); base.mettre(base.video("a")!!.copy(etape = Etape.PUBLIEE, publieeLe = horloge.t)); assertTrue(publier("s-3", "b").contains("sortie aujourd'hui"))
