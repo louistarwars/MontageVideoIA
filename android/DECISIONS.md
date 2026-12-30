@@ -14,6 +14,9 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 
 - **Un million d'abonnés** : c'est son moteur, écrit dans sa personnalité et nourri par son vrai compteur à chaque décision et bilan. « Prête à tout » porte sur le travail, pas sur la triche : le spam, l'achat d'abonnés et les titres mensongers restent exclus, car YouTube supprime des chaînes pour ça. Elle garde le droit de ne pas publier.
 
+- **Elle assume d'être le youtubeur** : c'est l'identité de la chaîne. Elle affirme qu'aucun humain ne décide de son contenu, ce qui est vrai. Elle ne prétend pas que l'humain ne peut rien faire : il peut mettre en pause, annuler et parfois mettre en ligne. Le dire autrement serait un mensonge facile à démonter en public.
+- **Grand public** : le concept et chaque sujet passent un test d'audience, et une idée trop niche doit être élargie ou abandonnée.
+
 ## Liaison entre l'app et Termux
 
 - **Serveur MCP en HTTP sur 127.0.0.1**, jeton aléatoire par session, routes limitées aux outils du rôle. Le jeton d'appairage ne sert qu'une fois et expire au bout de 15 minutes.
@@ -31,6 +34,7 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **Scènes en JavaScript déterministe** : l'image dépend seulement du temps `t`. Une scène coupée se refait à l'identique.
 - **WebView isolée** : politique de sécurité stricte, toute requête hors des fichiers de l'app est refusée, fonctions sensibles masquées, une page neuve à chaque usage.
 - **Bibliothèques lourdes chargées à la demande** (three.js, MathJax) : l'ouverture est plus rapide pour la plupart des scènes.
+- **Affichage relancé une fois s'il meurt** : Android peut tuer le processus de la WebView faute de mémoire. La scène repart alors dans une page neuve. Vérifié en tuant le processus en plein rendu.
 - **Voix : synthèse vocale d'Android**, derrière l'interface `VoiceEngine`. Gratuite et hors ligne. On pourra brancher un autre moteur sans toucher au reste.
 - **Musique composée par l'app**, pour n'avoir aucun droit à gérer.
 - **Transitions en coupe franche entre scènes** : elles permettent d'assembler sans réencoder. Une scène peut animer son entrée et sa sortie.

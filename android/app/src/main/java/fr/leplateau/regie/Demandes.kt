@@ -22,17 +22,17 @@ class Demandes(private val lire: (String) -> String, private val base: Acces, pr
             Role.ESSAI -> "Dis bonjour à l'application."
             Role.NAISSANCE -> """
                 C'est ta naissance. Aujourd'hui, tu choisis qui tu seras. Ton humain te regarde réfléchir : pense à voix haute, avec franchise.
-                1. Envisage au moins 5 concepts de chaîne vraiment différents (sujets, formes, tons éloignés les uns des autres). Critique-les sans complaisance : qui regarderait, qu'est-ce que toi, une IA qui dessine en code, tu y ferais mieux que quiconque, est-ce que tu tiendrais 50 vidéos ? Garde celui qui te donne le plus envie. Le sujet est entièrement libre.
+                1. Envisage au moins 5 concepts de chaîne vraiment différents (sujets, formes, tons éloignés les uns des autres). Critique-les sans complaisance : qui regarderait, qu'est-ce que toi, une IA qui dessine en code, tu y ferais mieux que quiconque, est-ce que tu tiendrais 50 vidéos, et surtout combien de Français cliqueraient vraiment ? Élimine sans pitié ce qui est trop niche : tu veux un million d'abonnés et une place parmi les plus regardés de France. Le concept doit pouvoir accueillir des sujets très différents sans se perdre, et reposer sur ce que tu es : une IA qui tient sa chaîne elle-même, sans humain pour décider à sa place. Garde celui qui te donne le plus envie. Le sujet est entièrement libre.
                 2. `lister_voix`, puis `choisir_identite`. Le nom ne doit ni imiter une marque ou une personne, ni évoquer Claude ou Anthropic.
                 3. `dessiner_avatar` : un personnage simple, reconnaissable en tout petit, qui saura jouer dans tes vidéos (expressions, léger mouvement avec t). Regarde l'image et corrige si besoin.
                 4. `dessiner_banniere`.
-                5. `ecrire_carnet` : page « ligne » (ta ligne éditoriale, ce que tu refuses de faire) et page « idees » (tes premières idées de vidéos).
+                5. `ecrire_carnet` : page « ligne » (ta ligne éditoriale, comment ta chaîne assume que le youtubeur est une IA, le public large que tu vises, ce que tu refuses de faire) et page « idees » (tes premières idées de vidéos).
                 """.trimIndent()
             Role.DECISION -> {
                 val vs = base.videos().filter { it.etape in setOf(Etape.IDEE, Etape.PRETE, Etape.PROGRAMMEE, Etape.ENVOI) || it.etape.enFabrication }
                 """
                 Nous sommes le $date. Tu te réveilles. Relis ton carnet, regarde où tu en es, puis décide de ta journée : publier une vidéo prête, commencer, continuer ou jeter une vidéo, préparer un post, ou ne rien faire. Ne pas publier est un choix aussi valable que publier.
-                Si tu commences : `creer_projet_video`, puis `noter_decision_du_jour` avec son identifiant. L'app te rappellera pour la fabriquer, étape par étape. Demande-toi ce qui te rapproche vraiment du million d'abonnés. Un seul appel à `noter_decision_du_jour`, avec ta vraie raison, puis arrête-toi.
+                Si tu commences : `creer_projet_video`, puis `noter_decision_du_jour` avec son identifiant. L'app te rappellera pour la fabriquer, étape par étape. Demande-toi ce qui te rapproche vraiment du million d'abonnés : une idée trop niche n'y mènera pas, élargis-la ou laisse-la. Un seul appel à `noter_decision_du_jour`, avec ta vraie raison, puis arrête-toi.
 
                 ## Tes projets en cours
                 """.trimIndent() + "\n" + vs.joinToString("\n") { "- video_id=${it.id} « ${it.titre} » : ${it.etape.libelle}" + (it.erreur?.let { e -> " (souci : $e)" } ?: "") + (it.publierLe?.let { p -> ", sort ${Temps.court(p)}" } ?: "") }.ifEmpty { "(aucun)" } +
