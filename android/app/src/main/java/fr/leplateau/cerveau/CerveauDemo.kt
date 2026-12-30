@@ -48,9 +48,9 @@ class CerveauDemo(private val portee: CoroutineScope, private val base: Acces, p
             when {
                 prete != null -> { penser(s, "La vidéo est prête et je l'assume."); outil(s, "noter_decision_du_jour") { put("choix", "publier"); put("raison", "Elle tient debout du début à la fin, je la montre."); put("video_id", prete.id) } }
                 chantier != null -> outil(s, "noter_decision_du_jour") { put("choix", "continuer"); put("raison", "Elle n'est pas finie, je préfère la soigner."); put("video_id", chantier.id) }
-                n % 3 == 1 -> { penser(s, "Je n'ai rien de meilleur que le silence aujourd'hui."); outil(s, "noter_decision_du_jour") { put("choix", "rien"); put("raison", "Mes idées du moment ne valent pas une vidéo. Je laisse mûrir.") } }
+                n % 3 == 1 || TITRES.all { x -> vs.any { it.titre == x } } -> { penser(s, "Je n'ai rien de meilleur que le silence aujourd'hui."); outil(s, "noter_decision_du_jour") { put("choix", "rien"); put("raison", "Mes idées du moment ne valent pas une vidéo. Je laisse mûrir.") } }
                 else -> {
-                    val titre = TITRES[vs.size % TITRES.size]; val r = outil(s, "creer_projet_video") { put("titre", titre); put("promesse", scenario.txt("promesse")!!); put("nouveaute", scenario.txt("nouveaute")!! + " Angle : $titre"); put("format", "16:9") }
+                    val titre = TITRES.first { x -> vs.none { it.titre == x } }; val r = outil(s, "creer_projet_video") { put("titre", titre); put("promesse", scenario.txt("promesse")!!); put("nouveaute", scenario.txt("nouveaute")!! + " Angle : $titre"); put("format", "16:9") }
                     val id = Regex("video_id=(\\w+)").find(r)!!.groupValues[1]; outil(s, "noter_decision_du_jour") { put("choix", "commencer"); put("raison", "J'ai une image en tête et elle ne me lâche pas."); put("video_id", id) }
                 }
             }; Unit

@@ -15,6 +15,7 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **Un million d'abonnés** : c'est son moteur, écrit dans sa personnalité et nourri par son vrai compteur à chaque décision et bilan. « Prête à tout » porte sur le travail, pas sur la triche : le spam, l'achat d'abonnés et les titres mensongers restent exclus, car YouTube supprime des chaînes pour ça. Elle garde le droit de ne pas publier.
 
 - **Journal de coulisses, pas de raisonnement interne** : la première version demandait à l'IA de « penser à voix haute », et Claude refuse de livrer son raisonnement. Elle écrit maintenant de courts messages faits pour être lus, et l'app ignore les blocs de raisonnement.
+- **Plusieurs décisions par jour** : dès qu'un travail est fini, ou trois heures après la dernière décision. Cinq au plus par défaut, dans la limite des sessions du forfait. Une seule sortie par jour, vérifiée dans le code.
 - **Elle assume d'être le youtubeur** : c'est l'identité de la chaîne. Elle affirme qu'aucun humain ne décide de son contenu, ce qui est vrai. Elle ne prétend pas que l'humain ne peut rien faire : il peut mettre en pause, annuler et parfois mettre en ligne. Le dire autrement serait un mensonge facile à démonter en public.
 - **Grand public** : le concept et chaque sujet passent un test d'audience, et une idée trop niche doit être élargie ou abandonnée.
 

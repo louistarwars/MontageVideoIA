@@ -45,7 +45,7 @@ class Outillage(
         "ecrire_carnet" -> { val p = cle(a.exiger("page", 40)); base.mettre(Page(p, a.exiger("contenu", 6000), t)); ResultatOutil("Page « $p » enregistrée.") }
         "lire_stats" -> ResultatOutil(stats())
         "creer_projet_video" -> creerProjet(a)
-        "noter_decision_du_jour" -> decision(a)
+        "noter_decision_du_jour" -> decision(s, a)
         "programmer_publication" -> { envoyerVideo(videoDe(s, a)); ResultatOutil("C'est parti : la vidéo sera envoyée en privé, puis programmée. Ton humain a un délai pour l'annuler.") }
         "ecrire_script" -> script(video(s), a)
         "generer_voix" -> voix(video(s))
@@ -122,8 +122,11 @@ class Outillage(
         val v = Video("v" + Reglages.aleatoire(4), titre, a.exiger("promesse", 600), nouv, a.txt("format").takeIf { it == "9:16" } ?: "16:9", creeLe = t, majLe = t); base.mettre(v)
         return ResultatOutil("Projet créé : video_id=${v.id}")
     }
-    private suspend fun decision(a: JsonObject): ResultatOutil {
-        val j = Temps.jour(t); base.decision(j)?.let { throw RefusOutil("Ta décision d'aujourd'hui est déjà prise : ${it.choix}. Arrête-toi.") }
+    @Volatile private var aDecide = ""
+    /** Clé de la prochaine décision du jour. */
+    suspend fun cleDecision(j: String): String { val n = base.nombreDecisions(j); return if (n == 0) j else "%s#%02d".format(j, n + 1) }
+    private suspend fun decision(s: SessionActive, a: JsonObject): ResultatOutil {
+        val j = Temps.jour(t); if (aDecide == s.id) throw RefusOutil("Ta décision est déjà notée. Arrête-toi, tu en prendras une autre plus tard.")
         val choix = a.exiger("choix"); if (choix !in Catalogue.CHOIX) throw RefusOutil("Choix possibles : ${Catalogue.CHOIX.joinToString()}"); val raison = a.exiger("raison", 600)
         val v = a.txt("video_id")?.takeIf { it.isNotBlank() }?.let { base.video(it) ?: throw RefusOutil("Vidéo inconnue : $it") }
         when (choix) {
@@ -131,13 +134,15 @@ class Outillage(
             "commencer", "continuer" -> if (v == null || !(v.etape == Etape.IDEE || v.etape.enFabrication)) throw RefusOutil("Donne le video_id d'un projet en cours (creer_projet_video pour en ouvrir un).")
             "jeter" -> { v ?: throw RefusOutil("Quelle vidéo ? Donne video_id."); if (v.etape.surYoutube || v.etape == Etape.ENVOI || v.etape == Etape.A_POSTER) throw RefusOutil("Elle est déjà sur YouTube."); maj(v.copy(etape = Etape.JETEE)); dossierVideo(v.id).deleteRecursively() }
         }
-        base.mettre(Decision(j, choix, raison, v?.id, t)); return ResultatOutil("Décision notée. Tu peux t'arrêter.")
+        base.mettre(Decision(cleDecision(j), choix, raison, v?.id, t)); aDecide = s.id; return ResultatOutil("Décision notée. Tu peux t'arrêter.")
     }
     private suspend fun envoyerVideo(v: Video) {
         autorise(reglages.v.accords.publier, "publier des vidéos")
         if (v.etape == Etape.ENVOI || v.etape == Etape.A_POSTER || v.etape.surYoutube) throw RefusOutil("Elle est déjà partie.")
         if (v.etape != Etape.PRETE || v.fichier == null) throw RefusOutil("Elle n'est pas prête : étape « ${v.etape.libelle} ».")
         val main = reglages.v.mode == ModeYoutube.PUBLIC && reglages.v.posterMoiMeme
+        // Plusieurs décisions par jour, mais une seule sortie. En automatique, Publieur.heureDeSortie espace déjà les dates.
+        if (main) base.videos().find { it.id != v.id && (it.etape == Etape.A_POSTER || it.etape == Etape.PUBLIEE && it.publieeLe?.let(Temps::jour) == Temps.jour(t)) }?.let { throw RefusOutil("Une sortie par jour au plus, et « ${it.titre} » " + (if (it.etape == Etape.A_POSTER) "attend encore que ton humain la poste." else "est sortie aujourd'hui.") + " Garde celle-ci pour plus tard.") }
         val n = v.copy(etape = if (main) Etape.A_POSTER else Etape.ENVOI, echecs = 0, prochainEssai = 0, erreur = null); maj(n); if (main) humain.aPoster(n)
     }
 

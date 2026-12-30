@@ -132,7 +132,7 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 
 ## Au quotidien
 
-- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle peut décider de ne rien publier.
+- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle décide plusieurs fois par jour (cinq au plus, réglable), et peut choisir de ne rien publier. Une vidéo sort par jour au maximum.
 - **Vidéos, Communauté, Carnet, Stats** : tout ce qu'elle produit, répond, retient et mesure.
 - **Son obsession** : elle veut un million d'abonnés et tout son travail vise ça. Elle en parle rarement en vidéo. Son compteur est dans Stats.
 - **Pause**, en haut de Réglages : arrête tout et retire les sorties programmées.

@@ -58,7 +58,7 @@ data class Phrase(
 )
 
 @Entity
-data class Decision(@PrimaryKey val jour: String, val choix: String, val raison: String, val videoId: String?, val ts: Long)
+data class Decision(/** Le jour, puis « jour#02 », « jour#03 »… pour les suivantes : l'ordre alphabétique est l'ordre du temps. */ @PrimaryKey val jour: String, val choix: String, val raison: String, val videoId: String?, val ts: Long)
 
 @Entity(indices = [Index("ts")])
 data class Pensee(@PrimaryKey(autoGenerate = true) val id: Long = 0, val session: String, val ts: Long, val genre: String, val texte: String)
@@ -117,7 +117,9 @@ interface Acces {
     @Query("DELETE FROM Phrase WHERE videoId=:v") suspend fun viderPhrases(v: String)
 
     @Upsert suspend fun mettre(d: Decision)
-    @Query("SELECT * FROM Decision WHERE jour=:j") suspend fun decision(j: String): Decision?
+    /** La dernière décision du jour. */
+    @Query("SELECT * FROM Decision WHERE substr(jour, 1, 10)=:j ORDER BY jour DESC LIMIT 1") suspend fun decision(j: String): Decision?
+    @Query("SELECT COUNT(*) FROM Decision WHERE substr(jour, 1, 10)=:j") suspend fun nombreDecisions(j: String): Int
     @Query("SELECT * FROM Decision ORDER BY jour DESC LIMIT :n") suspend fun decisions(n: Int): List<Decision>
     @Query("SELECT * FROM Decision ORDER BY jour DESC") fun fluxDecisions(): Flow<List<Decision>>
 

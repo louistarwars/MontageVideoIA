@@ -7,7 +7,7 @@ import kotlinx.serialization.json.*
 enum class Role(val libelle: String, val web: Boolean, val tours: Int, val lourd: Boolean, val outils: List<String>) {
     ESSAI("Essai de liaison", false, 6, false, listOf("dire_bonjour")),
     NAISSANCE("Naissance", false, 40, true, listOf("lister_voix", "choisir_identite", "dessiner_avatar", "dessiner_banniere", "ecrire_carnet", "prevenir_mon_humain")),
-    DECISION("Décision du jour", false, 24, false, listOf("lire_carnet", "ecrire_carnet", "lire_stats", "creer_projet_video", "noter_decision_du_jour", "programmer_publication", "modifier_video", "gerer_playlists", "modifier_chaine", "preparer_post", "prevenir_mon_humain")),
+    DECISION("Décision", false, 24, false, listOf("lire_carnet", "ecrire_carnet", "lire_stats", "creer_projet_video", "noter_decision_du_jour", "programmer_publication", "modifier_video", "gerer_playlists", "modifier_chaine", "preparer_post", "prevenir_mon_humain")),
     SCRIPT("Recherche et script", true, 30, true, listOf("lire_carnet", "ecrire_script", "prevenir_mon_humain")),
     RELECTURE("Relecture et voix", true, 22, true, listOf("ecrire_script", "generer_voix", "prevenir_mon_humain")),
     SCENES("Dessin des scènes", false, 30, true, listOf("ecrire_scene", "regarder_images", "prevenir_mon_humain")),
@@ -44,7 +44,7 @@ object Catalogue {
         o("dessiner_banniere", "Dessine la bannière (2560×1440). Seule la bande centrale de 1546×423 est visible partout : mets-y l'essentiel.") { t("code", "JavaScript contenant function render(ctx, t, B)") },
         o("lire_carnet", "Relit ton carnet. Sans page : la liste des pages et leur contenu résumé.") { t("page", "Nom d'une page à lire en entier", false) },
         o("ecrire_carnet", "Écrit une page de ton carnet en Markdown (remplace la page entière). Pages habituelles : identite, ligne, idees, lecons, blagues, promesses, videos.") { t("page", "Nom court, en minuscules"); t("contenu", "Contenu complet de la page, concis (6000 caractères max)") },
-        o("noter_decision_du_jour", "Enregistre ta décision du jour. Un seul appel par jour.") { t("choix", "Ta décision", choix = CHOIX); t("raison", "Pourquoi, en une ou deux phrases, à la première personne"); t("video_id", "La vidéo concernée (publier, commencer, continuer, jeter)", false) },
+        o("noter_decision_du_jour", "Enregistre ta décision. Un seul appel par session.") { t("choix", "Ta décision", choix = CHOIX); t("raison", "Pourquoi, en une ou deux phrases, à la première personne"); t("video_id", "La vidéo concernée (publier, commencer, continuer, jeter)", false) },
         o("creer_projet_video", "Ouvre un nouveau projet de vidéo.") { t("titre", "Titre provisoire"); t("promesse", "Ce que le spectateur aura à la fin"); t("nouveaute", "Ce que cette vidéo apporte de neuf par rapport aux 10 précédentes, dans le fond ET dans la mise en scène"); t("format", "16:9 (2 à 6 min) ou 9:16 (Short, moins de 3 min)", choix = listOf("16:9", "9:16")) },
         o("ecrire_script", "Enregistre le script complet (remplace le précédent).") {
             t("titre", "Titre de travail"); l("scenes", "Les scènes, dans l'ordre", schema { t("titre", "Nom de la scène"); t("intention", "Ce qu'on voit bouger, précisément"); l("phrases", "Phrases dites, une par élément, écrites pour l'oral (nombres en toutes lettres si besoin)", texte) })
