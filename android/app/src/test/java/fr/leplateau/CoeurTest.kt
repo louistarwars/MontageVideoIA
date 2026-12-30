@@ -48,4 +48,10 @@ class CoeurTest {
         assertTrue(FluxClaude.lire("n'importe quoi").isEmpty()); assertTrue(FluxClaude.lire("""{"type":"inconnu"}""").isEmpty())
     }
     @Test fun `sous-titres srt`() { val s = SousTitres.srt(listOf(Triple(0L, 1500L, "Un"), Triple(3_661_002L, 3_662_000L, "Deux"))); assertTrue(s, s.startsWith("1\n00:00:00,000 --> 00:00:01,500\nUn\n")); assertTrue(s, "01:01:01,002" in s) }
+
+    @Test fun `musique et mixage`() { val t0 = System.nanoTime()
+        val m = Musique("curieux", 92, 11); val m2 = Musique("curieux", 92, 11); assertArrayEquals("même graine, même musique", m.gauche, m2.gauche); assertTrue(m.gauche.any { kotlin.math.abs(it.toInt()) > 15000 })
+        val voix = ShortArray(HZ) { 9000 }; var n = 0; val s = ArrayList<Short>(); val x = Mixeur(6000, listOf(2000L to { voix }), listOf(500L to "pop"), m); x.produire { b -> n += b.size / 2; s.addAll(b.toList()) }
+        assertEquals(6 * HZ, n); assertTrue("silence ${x.plusLongSilenceMs}", x.plusLongSilenceMs < 1000); Musique.AMBIANCES.forEach { Musique(it, 60, 3) }
+        println("musique : ${(System.nanoTime() - t0) / 1_000_000} ms") }
 }

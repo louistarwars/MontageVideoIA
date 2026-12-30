@@ -86,13 +86,17 @@ class Musique(ambiance: String, tempo: Int, graine: Int) {
         val g = FloatArray(total); val d = FloatArray(total)
         fun hz(m: Double) = 440.0 * 2.0.pow((m - 69) / 12)
         fun note(midi: Double, debut: Int, duree: Int, vol: Double, attaque: Double, chute: Double, pan: Double, brillance: Double) {
-            val w = 2 * PI * hz(midi) / HZ
+            // Sinus et décroissance par récurrence : même son, sans fonction trigonométrique par échantillon.
+            val w = 2 * PI * hz(midi) / HZ; val c1 = 2 * cos(w); val c2 = 2 * cos(2 * w); val c3 = 2 * cos(3 * w)
+            var a1 = 0.0; var b1 = -sin(w); var a2 = 0.0; var b2 = -sin(2 * w); var a3 = sin(.4); var b3 = sin(.4 - 3 * w)
+            var declin = vol; val pas = exp(-1.0 / (HZ * chute)); val pg = sqrt(1 - pan); val pd = sqrt(pan); val na = attaque * HZ; val nf = HZ * .03
             for (i in 0 until duree) {
-                val t = i.toDouble() / HZ
-                val env = min(1.0, t / attaque) * exp(-t / chute) * min(1.0, (duree - i) / (HZ * .03))
-                val v = (sin(w * i) + brillance * .5 * sin(2 * w * i) + brillance * .22 * sin(3 * w * i + .4)) * env * vol
+                val env = declin * (if (i < na) i / na else 1.0) * (if (duree - i < nf) (duree - i) / nf else 1.0)
+                val v = (a1 + brillance * .5 * a2 + brillance * .22 * a3) * env
                 val k = (debut + i) % total
-                g[k] += (v * sqrt(1 - pan)).toFloat(); d[k] += (v * sqrt(pan)).toFloat()
+                g[k] += (v * pg).toFloat(); d[k] += (v * pd).toFloat()
+                declin *= pas
+                val x1 = c1 * a1 - b1; b1 = a1; a1 = x1; val x2 = c2 * a2 - b2; b2 = a2; a2 = x2; val x3 = c3 * a3 - b3; b3 = a3; a3 = x3
             }
         }
         fun accord(b: Int): IntArray {
