@@ -21,9 +21,11 @@ android {
         applicationId = "fr.leplateau"
         minSdk = 29
         targetSdk = 36
-        versionCode = 9
-        versionName = "1.8"
+        versionCode = 10
+        versionName = "2.0"
         testInstrumentationRunner = "fr.leplateau.EssaiRendu"
+        // Le moteur de voix pèse lourd : seulement les processeurs des téléphones.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     signingConfigs {
         if (signature.containsKey("fichier")) create("perso") {
@@ -44,8 +46,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true; buildConfig = true }
-    testOptions { unitTests { isIncludeAndroidResources = true; isReturnDefaultValues = true } }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    testOptions { unitTests { isIncludeAndroidResources = true; isReturnDefaultValues = true; all { it.maxParallelForks = 2 } } }
+    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"; jniLibs { useLegacyPackaging = true; excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so") } }
     lint { checkReleaseBuilds = false }
 }
 
@@ -54,6 +56,8 @@ ksp { arg("room.schemaLocation", "$projectDir/schemas") }
 dependencies {
     val bom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(bom)
+    // Voix embarquée. Absente ? Lance outils/preparer-voix.sh.
+    implementation(files("libs/sherpa-onnx.aar"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")

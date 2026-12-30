@@ -1,5 +1,7 @@
 # Refonte, étape 1 : l'existant et ce qui va changer
 
+> **Mise à jour : tout ce qui suit est construit dans la version 2.0.** Ce document garde le constat de départ et le plan. Les choix faits en route sont dans [DECISIONS.md](DECISIONS.md), section « Refonte 2.0 ».
+
 ## Où on en est
 
 - **Verrou en place (version 1.8).** Rien ne sort, rien ne se fabrique, elle ne répond à personne. Une vidéo déjà programmée est déprogrammée sur YouTube et reste privée. Rien ne repartira tout seul à la fin de la refonte.

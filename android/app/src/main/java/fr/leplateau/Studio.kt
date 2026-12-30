@@ -36,7 +36,8 @@ class Studio(
     val youtubeReel: YouTube by lazy { vraiYoutube?.invoke(this) ?: YouTubeReel({ google.obtenir(it) }, ::payer, attendue = { reglages.v.compteChaineId }) }
     val youtube: YouTube get() = if (reglages.v.mode == ModeYoutube.SIMULATION) fauxYoutube else youtubeReel
     val termux = PontTermux(ctx)
-    val outillage = Outillage(base, reglages, fabrique, dossier, { youtube }, humain, horloge)
+    val tournage = Tournage(base, reglages, fabrique, dossier, { youtube }, humain, tel, horloge)
+    val outillage = Outillage(base, reglages, fabrique, dossier, { youtube }, humain, horloge, tournage)
     val sessions: Sessions = Sessions(ctx, base, reglages, horloge, portee, { s, n, a -> outillage.executer(s, n, a) }, port)
     private val demo = CerveauDemo(portee, base, { sessions }, ::lire, pasDemo)
     val cerveau: Cerveau = autreCerveau ?: object : Cerveau {
@@ -57,9 +58,9 @@ class Studio(
     suspend fun recommencer(demo: Boolean) {
         regie.pause(); if (!demo && reglages.v.cerveauDemo) reglages.changer { it.copy(cerveauDemo = false) }
         kotlinx.coroutines.withTimeoutOrNull(5000) { while (regie.activite.value != null) delay(100) }
-        viderBase(); listOf("videos", "identite", "posts").forEach { File(dossier, it).deleteRecursively() }; fauxYoutube.vider()
+        viderBase(); listOf("videos", "identite", "posts", "images").forEach { File(dossier, it).deleteRecursively() }; fauxYoutube.vider()
         reglages.changer { it.copy(identite = null, identiteConfirmee = false, chaineAppliquee = false, chaineId = "", chaineTitre = "", aDeprogrammer = emptyList(), pause = false, cerveauDemo = demo, mode = if (demo) ModeYoutube.SIMULATION else it.mode,
-            derniereCommunaute = 0, derniereStats = 0, dernierBilan = "", echecsCerveau = 0, cerveauPasAvant = 0, youtubePasAvant = 0) }
+            phase = Phase.ATTENTE, renaissanceLe = 0, voixChoisieLe = 0, sortAnciennes = emptyMap(), refonte = true, derniereCommunaute = 0, derniereStats = 0, dernierBilan = "", echecsCerveau = 0, cerveauPasAvant = 0, youtubePasAvant = 0) }
     }
     fun demarrerServeur(): String? = try { sessions.serveur.demarrer(); null } catch (e: java.io.IOException) { "Le port local ${Sessions.PORT} est occupé : ${e.message}" }
 }
@@ -74,7 +75,7 @@ class App : Application(), Configuration.Provider {
         Notifs.creerCanaux(this)
         val db = Room.databaseBuilder(this, Base::class.java, "plateau.db").build()
         val reglages = Reglages(this)
-        studio = Studio(this, base = db.acces(), viderBase = { withContext(Dispatchers.IO) { db.clearAllTables() } }, reglages = reglages, fabrique = FabriqueAndroid(this, VoixDeSecours(VoixAndroid(this)) { reglages.v.cerveauDemo }), humain = Notifs(this), tel = TelephoneAndroid(this))
+        studio = Studio(this, base = db.acces(), viderBase = { withContext(Dispatchers.IO) { db.clearAllTables() } }, reglages = reglages, fabrique = FabriqueAndroid(this, VoixDeSecours(VoixEmbarquee(this)) { reglages.v.cerveauDemo }), humain = Notifs(this), tel = TelephoneAndroid(this))
         erreurServeur = studio.demarrerServeur()
         Reveil.programmer(this)
     }
@@ -86,6 +87,10 @@ class TelephoneAndroid(private val ctx: Context) : Telephone {
     override fun enCharge() = bm.isCharging
     override fun batterie() = bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     override fun enLigne() = ctx.getSystemService(ConnectivityManager::class.java).activeNetwork != null
+    override fun temperature(): Double? = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)?.takeIf { it > -500 }?.let { it / 10.0 }
+    /** Seulement les fois où c'est Android qui a décidé. */
+    override fun arrets(): List<Pair<Long, String>> = if (Build.VERSION.SDK_INT < 30) emptyList() else runCatching { ctx.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(ctx.packageName, 0, 0).filter { it.processName == ctx.packageName }.mapNotNull { x ->
+        when (x.reason) { ApplicationExitInfo.REASON_LOW_MEMORY -> "mémoire pleine"; ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "elle consommait trop"; ApplicationExitInfo.REASON_ANR -> "elle ne répondait plus"; ApplicationExitInfo.REASON_SIGNALED -> "arrêtée net"; ApplicationExitInfo.REASON_OTHER -> "décision du système"; else -> null }?.let { x.timestamp to it } } }.getOrDefault(emptyList())
     override fun garder(f: java.io.File, titre: String) { Partage.galerie(ctx, f, titre.replace(Regex("[^\\p{L}\\p{N} _-]"), "").take(60).ifBlank { "video" } + ".mp4", "video/mp4") }
 }
 

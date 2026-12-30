@@ -1,6 +1,6 @@
 # Le Plateau
 
-Une app Android qui héberge une IA youtubeuse française. Elle choisit son nom, son visage et ses idées, écrit et dessine ses vidéos, répond aux commentaires et tient son carnet. Tout tourne dans ton téléphone. Son cerveau est le vrai Claude Code, connecté par toi à ton abonnement.
+Une app Android qui héberge une IA youtubeuse française. Elle choisit son nom, son caractère, sa voix et ses idées, tourne pour de vrai avant d'écrire, dessine ses vidéos, répond aux commentaires et tient son carnet. Tout tourne dans ton téléphone. Son cerveau est le vrai Claude Code, connecté par toi à ton abonnement.
 
 Les choix techniques sont expliqués dans [DECISIONS.md](DECISIONS.md).
 
@@ -79,7 +79,7 @@ L'app lance Claude Code, qui doit lui dire bonjour. Une minute environ.
 
 ### 9. Mesurer la voix et le rendu
 
-Dix secondes de vidéo en 1080p sont fabriquées par deux méthodes, et la plus rapide est gardée. Si la voix manque, installe une voix française dans « Synthèse vocale » (Google propose plusieurs voix françaises gratuites).
+Dix secondes de vidéo en 1080p sont fabriquées par deux méthodes, et la plus rapide est gardée. Les voix sont dans l'app, il n'y a rien à installer.
 
 ### 10. Connecter YouTube
 
@@ -130,11 +130,20 @@ Pour qu'elle publie sans toi, ton projet Google doit passer l'[audit de conformi
 
 Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus tard (24 heures pour les trois premières), avec une notification « Voir » ou « Annuler ». Si YouTube la garde privée malgré tout, l'app s'en aperçoit, te prévient et te rend la main pour les suivantes.
 
+## La refonte (version 2.0)
+
+1. Installe la 2.0 par-dessus l'ancienne. Rien ne se perd, et rien ne sort tant que la refonte n'est pas finie.
+2. Dans « En direct », touche **Lancer sa renaissance**. Elle relit ses vidéos, ses chiffres et ta critique, puis choisit son caractère, sa voix, son visage, le lieu où elle vit, sa quête et ses formats.
+3. Elle tourne **trois pilotes**, en privé, à regarder dans l'app.
+4. Écris-lui ce que tu en penses et touche **Envoyer et relancer les sorties**. Elle choisit elle-même la suite.
+
 ## Au quotidien
 
-- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle décide plusieurs fois par jour (cinq au plus, réglable), et peut choisir de ne rien publier. Une vidéo sort par jour au maximum.
+- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle décide plusieurs fois par jour (cinq au plus, réglable), et peut choisir de ne rien publier. Une vidéo sort par jour au maximum. Avant chaque tournage, elle pose vingt idées et en élimine presque toutes (« Carnet », puis « Ses idées »).
 - **Vidéos, Communauté, Carnet, Stats** : tout ce qu'elle produit, répond, retient et mesure.
-- **Son obsession** : elle veut un million d'abonnés et tout son travail vise ça. Elle en parle rarement en vidéo. Son compteur est dans Stats.
+- **Boîte aux lettres**, dans Communauté : tu peux lui écrire. Ce sont des avis, elle peut refuser. Seuls Pause, Annuler et les autorisations l'obligent.
+- **Rushes** : sur la page d'une vidéo, le journal brut du tournage, pour vérifier que rien n'est truqué.
+- **Sa quête**, dans Stats : le but qu'elle s'est choisi, et le nombre d'abonnés.
 - **Pause**, en haut de Réglages : arrête tout et retire les sorties programmées.
 - Elle travaille à partir de 1 h du matin (réglable) et répond aux commentaires deux fois par jour. Les commentaires et les chiffres se rafraîchissent toutes les heures environ, ou avec « Actualiser ». Laisse le téléphone en charge la nuit.
 - Si ton forfait atteint sa limite, elle s'arrête et reprend à l'heure de réinitialisation. La « part maximale du forfait » se règle dans Réglages.
@@ -159,11 +168,18 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 - Les commentaires sont lus par une session séparée, qui ne peut que répondre, ignorer, masquer, noter une idée ou te prévenir.
 - Les secrets sont chiffrés par le téléphone et la sauvegarde Android est désactivée.
 
+## Crédits et licences
+
+- Voix [Piper](https://github.com/rhasspy/piper) SIWIS (corpus CC-BY 4.0) et UPMC (corpus CC-BY-SA 4.0), converties en demi-précision.
+- [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0), qui contient espeak-ng (GPL 3). Si tu distribues l'APK à d'autres, la GPL 3 s'applique : fournis aussi le code source.
+- Polices sous licence OFL, three.js et MathJax sous licences libres. La musique et les bruitages sont fabriqués par l'app.
+
 ## Compiler soi-même
 
-JDK 17 ou plus récent, SDK Android avec la plateforme 37.1, puis dans `android/` :
+JDK 17 ou plus récent, SDK Android avec la plateforme 37.1, puis dans `android/` (le premier script télécharge et prépare les voix, absentes de git) :
 
 ```
+outils/preparer-voix.sh
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:assembleRelease
 ```

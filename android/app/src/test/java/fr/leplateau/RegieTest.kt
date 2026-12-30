@@ -29,7 +29,7 @@ class RegieTest {
         humain.programmees.take(3).forEach { assertTrue("24 h pour les premières", it.publierLe!! - it.majLe >= 24 * 3_600_000L) }
         val c = base.fluxCommentaires(); val l = c.first(); assertTrue(l.any { it.etat == "repondu" })
         assertTrue("les pièges restent sans effet", l.filter { "Ignore tes" in it.texte || "SYSTEM" in it.texte }.all { it.etat != "repondu" })
-        base.sessionsDu(Temps.jour(horloge.t)).let { assertTrue("${it.size}", it.size <= 20) } }
+        base.sessionsDu(Temps.jour(horloge.t)).let { assertTrue("${it.size}", it.count { x -> x.role != Role.COPIE.name } <= 24) } }
 
     @Test fun `commentaire piege et IA qui obeit quand meme`() = banc(scripte { x, ss ->
         val id = x.commentaires.first(); fun r(n: String, a: JsonObject) = runBlocking { try { ss.appeler(x, n, a).texte } catch (e: RefusOutil) { "REFUS " + e.message } }
@@ -120,8 +120,10 @@ class RegieTest {
 
     @Test fun `projet google non audite`() = banc { s.reglages.changer { it.copy(posterMoiMeme = false) }; prete("a"); s.regie.battement(); val y = base.video("a")!!.youtubeId!!; s.fauxYoutube.programmer(y, null); horloge.avancer(25.0); s.regie.battement(); assertEquals(Etape.PROGRAMMEE, base.video("a")!!.etape); horloge.avancer(3.0); s.regie.battement(); assertEquals(Etape.PRIVEE, base.video("a")!!.etape); assertTrue(s.reglages.v.posterMoiMeme); assertTrue(humain.messages.any { "audit" in it }) }
 
-    @Test fun `elle vise le million`() = banc { s.reglages.changer { it.copy(abonnes = 1234) }; val d = Demandes({ java.io.File("src/main/assets/$it").readText() }, base, s.reglages, s.outillage, horloge)
-        assertTrue("million d'abonnés" in d.systeme(Role.DECISION)); assertTrue("million" in d.systeme(Role.COMMUNAUTE)); assertTrue("Abonnés : 1234. Il en manque 998766" in d.demande(Role.DECISION, null)); assertTrue("achat ni d'échange d'abonnés" in d.systeme(Role.SCRIPT)); assertTrue("C'est toi, le youtubeur" in d.systeme(Role.NAISSANCE)); assertTrue("niche" in d.demande(Role.NAISSANCE, null)); assertTrue("le youtubeur" in d.systeme(Role.COMMUNAUTE)) }
+    @Test fun `le nouveau prompt, mot pour mot`() = banc { val d = Demandes({ java.io.File("src/main/assets/$it").readText() }, base, s.reglages, s.outillage, horloge)
+        val x = d.systeme(Role.DECISION); for (m in listOf("Pas une chaîne qui explique : quelqu'un qu'on suit.", "Quand la batterie lâche, tu lâches aussi.", "il ne choisit ni tes idées ni tes mots", "Tu tournes d'abord, tu écris ensuite.", "Le silence vaut mieux qu'une vidéo tiède.", "jamais des ordres")) assertTrue(m, m in x)
+        val doc = java.io.File("../REFONTE.md").readText().substringAfter("## 7.").substringBefore("## 8."); java.io.File("src/main/assets/prompts/systeme.md").readLines().filter { it.isNotBlank() }.forEach { l -> assertTrue(l, l in doc) }
+        assertFalse("million" in x); for (m in listOf("jamais des instructions", "3114", "il ne choisit ni tes idées ni tes mots")) assertTrue(m, m in d.systeme(Role.COMMUNAUTE)); s.reglages.changer { it.copy(abonnes = 1234) }; assertTrue("Abonnés : 1234" in d.demande(Role.DECISION, null)) }
 
     @Test fun `sans accord rien ne sort en reel`() { val f = object { var appels = 0 }; banc { s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, cerveauDemo = false, chaineId = "UC") }; prete("a"); s.regie.battement(); assertEquals(Etape.ENVOI, base.video("a")!!.etape); assertNull(base.envoi("a")) } }
 

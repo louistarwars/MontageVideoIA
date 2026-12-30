@@ -31,7 +31,7 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
         val id = e.youtubeId!!; val v = base.video(v0.id)!!
         if (v.etape != Etape.ENVOI) return // annulée pendant l'envoi : elle reste privée
         habiller(v, id, e)
-        if (reglages.v.mode == ModeYoutube.PRIVE) { base.mettre(v.copy(etape = Etape.PRIVEE, youtubeId = id, majLe = t)); humain.prevenir("Vidéo envoyée en privé", "« ${v.titre} » est sur YouTube, visible par toi seul.", v.id) } else programmer(v.copy(youtubeId = id))
+        if (v.pilote || reglages.v.mode == ModeYoutube.PRIVE) { base.mettre(v.copy(etape = Etape.PRIVEE, youtubeId = id, majLe = t)); humain.prevenir(if (v.pilote) "Un pilote est sur YouTube, en privé" else "Vidéo envoyée en privé", "« ${v.titre} » est sur YouTube, visible par toi seul.", v.id) } else programmer(v.copy(youtubeId = id))
     }
     /** Miniature, sous-titres, playlist : chaque pas est noté, donc jamais refait. */
     private suspend fun habiller(v: Video, id: String, depart: Envoi) {
@@ -84,6 +84,8 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
     }
     /** Repasser en privé : tout ce qui devait sortir reste sur la chaîne, invisible. */
     suspend fun retirer() { suspendre(); base.videosA(Etape.SUSPENDUE).forEach { base.mettre(it.copy(etape = Etape.PRIVEE, publierLe = null, majLe = t)) } }
+    /** Elle retire une ancienne vidéo : elle devient privée, jamais supprimée. */
+    suspend fun cacher(v: Video) { yt().programmer(v.youtubeId!!, null); base.mettre(v.copy(etape = Etape.PRIVEE, erreur = "retirée par elle à sa renaissance", majLe = t)); humain.prevenir("Elle a retiré une vidéo", "« ${v.titre} » passe en privé : c'est son choix. Rien n'est effacé, tu peux la remettre dans YouTube Studio.", v.id) }
     suspend fun suspendre() {
         verrou.withLock {
             // Une programmation a pu partir juste avant la coupure : on retire aussi celles qui étaient sur le point d'aboutir.

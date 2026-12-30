@@ -9,6 +9,8 @@ sealed interface Evenement {
     data class Fin(val tours: Int, val erreur: Boolean, val motif: String, val texte: String, val jetonsEntree: Long, val jetonsSortie: Long) : Evenement
     /** depense = l'usage passerait (ou est passé) sur des crédits payants. */
     data class Limite(val atteinte: Boolean, val depense: Boolean, val resetEpoch: Long?, val type: String?, val utilisation: Double?) : Evenement
+    /** Part déjà consommée des deux fenêtres du forfait, de 0 à 1. */
+    data class Fenetres(val cinqHeures: Double?, val semaine: Double?) : Evenement
     data class Compte(val methode: String, val forfait: String) : Evenement
     data class Diagnostic(val texte: String) : Evenement
 }
@@ -38,7 +40,8 @@ object FluxClaude {
                 val rejete = i.txt("status") == "rejected"
                 val surplus = i.boo("isUsingOverage") == true || i.txt("errorCode") == "credits_required" ||
                     (rejete && i.txt("overageStatus") in setOf("allowed", "allowed_warning"))
-                listOf(Evenement.Limite(rejete || surplus, surplus, i.lng("resetsAt"), i.txt("rateLimitType"), i.dbl("utilization")))
+                val f = i.obj("unifiedWindows")?.let { w -> Evenement.Fenetres(w.obj("five_hour")?.dbl("utilization"), w.obj("seven_day")?.dbl("utilization")) }
+                listOfNotNull(Evenement.Limite(rejete || surplus, surplus, i.lng("resetsAt"), i.txt("rateLimitType"), i.dbl("utilization")), f)
             }
             "system" -> when (o.txt("subtype")) {
                 "api_retry" -> when (o.txt("error")) {

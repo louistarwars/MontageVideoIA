@@ -16,6 +16,9 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** La refonte, étape par étape. FINIE : la chaîne vit. */
+enum class Phase(val libelle: String) { ATTENTE("Prête à renaître"), RENAISSANCE("Renaissance"), PILOTES("Trois pilotes"), AVIS("Ton avis"), SUITE("Elle choisit la suite"), FINIE("Terminée") }
+
 enum class ModeYoutube(val libelle: String) { SIMULATION("Simulation"), PRIVE("Réel, en privé"), PUBLIC("Réel, publication") }
 
 @Serializable
@@ -25,7 +28,22 @@ data class Palette(
 )
 
 @Serializable
-data class Voix(val nom: String = "", val hauteur: Float = 1f, val vitesse: Float = 1f)
+data class Voix(val nom: String = "", val hauteur: Float = 1f, val vitesse: Float = 1f, /** Traitement sonore, voir Timbres. */ val timbre: String = "nu")
+
+/** Un objet de son lieu : la trace d'un épisode. */
+@Serializable
+data class Objet(val nom: String, val code: String, val x: Float, val y: Float, val taille: Float, val videoId: String = "", val le: Long = 0)
+
+/** Qui elle est, écrit par elle à la renaissance. */
+@Serializable
+data class Format(val nom: String, val principe: String, val arrete: String = "")
+@Serializable
+data class Personnalite(
+    val obsessions: List<String> = emptyList(), val defauts: List<String> = emptyList(), val peur: String = "", val avis: List<String> = emptyList(),
+    val dirait: List<String> = emptyList(), val diraitJamais: List<String> = emptyList(), val quete: String = "", val queteMesure: String = "",
+    val surnomHumain: String = "", val rapportHumain: String = "", val rapportCopies: String = "", val rapportPublic: String = "",
+    val formats: List<Format> = emptyList(), val critique: String = "", val le: Long = 0,
+)
 
 @Serializable
 data class Identite(
@@ -33,6 +51,7 @@ data class Identite(
     val univers: String = "", val presentation: String = "", val motsCles: String = "",
     val palette: Palette = Palette(), val policeTitre: String = "Bricolage Grotesque", val policeTexte: String = "Atkinson Hyperlegible",
     val voix: Voix = Voix(), val codeAvatar: String = "", val codeBanniere: String = "",
+    val codeLieu: String = "", val objets: List<Objet> = emptyList(), val personnalite: Personnalite? = null,
 )
 
 /** Autorisations séparées et révocables : date d'accord, ou null. */
@@ -63,6 +82,17 @@ data class Etat(
     val alerteDepense: Boolean = false,
     /** Refonte en cours : rien ne sort, rien ne se fabrique, elle ne répond à personne. */
     val refonte: Boolean = true,
+    /** Où en est la refonte. */
+    val phase: Phase = Phase.ATTENTE,
+    val renaissanceLe: Long = 0, val voixChoisieLe: Long = 0,
+    /** Ce qu'elle a décidé pour ses anciennes vidéos : garder, retirer, moquer. */
+    val sortAnciennes: Map<String, String> = emptyMap(),
+    /** Chaînes dont les titres récents servent au test du clic. */
+    val chainesClic: List<String> = listOf("Squeezie", "Amixem", "Mastu", "Michou", "inoxtag", "Joyca", "LeBouseuh", "joueurdugrenier", "ZeratoR", "Cyprien"),
+    /** Plafonds des parties entre copies, posés d'après la mesure notée dans DECISIONS.md. */
+    val copiesMax: Int = 8, val prisesMax: Int = 40, val prisesJour: Int = 160, val partPartie: Double = -1.0,
+    /** Dernières fenêtres du forfait annoncées par Claude : cinq heures et semaine, de 0 à 1. */
+    val forfait5h: Double = -1.0, val forfaitSemaine: Double = -1.0,
     val dernierBattement: Long = 0, val derniereCommunaute: Long = 0, val derniereStats: Long = 0, val dernierBilan: String = "",
     val echecsCerveau: Int = 0, val cerveauPasAvant: Long = 0,
     val youtubePasAvant: Long = 0, val youtubeErreur: String = "", val quotaEpuiseJusqua: Long = 0,

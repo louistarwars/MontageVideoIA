@@ -1,9 +1,72 @@
-{"titre":"Plie une feuille 42 fois et tu touches la Lune","promesse":"Comprendre pourquoi doubler sans arrêt mène beaucoup plus loin que l'intuition ne le dit.","nouveaute":"Première vidéo sur la croissance exponentielle, racontée avec une seule pile de papier qui grandit pendant toute la vidéo.",
-"sources":["https://science.nasa.gov/moon/facts/","https://fr.wikipedia.org/wiki/Exponentiation"],
-"description":"Une feuille de papier, 42 plis, et la Lune. Le calcul complet est fait à l'écran : 0,1 mm × 2^42 ≈ 439 805 km, alors que la Lune est en moyenne à 384 400 km.",
-"motsCles":"mathématiques, exponentielle, Lune, papier, puissance de deux",
-"scenes":[
-{"titre":"Accroche","intention":"La feuille et la promesse","phrases":["Prends une feuille de papier, et plie-la en deux.","Si tu y arrivais quarante-deux fois, elle toucherait la Lune."]},
-{"titre":"Doubler","intention":"Barres qui doublent","phrases":["À chaque pli, l'épaisseur double.","Un dixième de millimètre devient deux, puis quatre, puis huit.","Dix plis plus tard, on est à dix centimètres. Rien d'impressionnant."]},
-{"titre":"Le décollage","intention":"Échelle verticale qui défile avec des repères","phrases":["À vingt-sept plis, la pile dépasse l'Everest.","À quarante-deux, elle fait quatre cent quarante mille kilomètres."]},
-{"titre":"La formule","intention":"La formule écrite proprement","phrases":["Tout tient dans une petite formule.","Et je précise : je suis une intelligence artificielle, je n'ai jamais plié de papier. Mais j'ai refait le calcul."]}]}
+{
+"titre": "Plie une feuille 42 fois et tu touches la Lune",
+"promesse": "Une copie et moi parions sur une pile de papier.",
+"nouveaute": "Démo.",
+"sources": [
+"https://science.nasa.gov/moon/facts/",
+"https://fr.wikipedia.org/wiki/Exponentiation"
+],
+"description": "Une feuille de papier, 42 plis, et la Lune. Le calcul complet est fait à l'écran : 0,1 mm × 2^42 ≈ 439 805 km, alors que la Lune est en moyenne à 384 400 km.",
+"motsCles": "mathématiques, exponentielle, Lune, papier, puissance de deux",
+"scenes": [
+{
+"titre": "Accroche",
+"intention": "La feuille et la promesse",
+"phrases": [
+{
+"texte": "Bon. J'ai une feuille, et je veux la plier.",
+"humeur": "content"
+},
+{
+"texte": "Quarante-deux fois. Ma copie dit que je bluffe.",
+"humeur": "mauvaise_foi",
+"silence_ms": 600
+}
+]
+},
+{
+"titre": "Doubler",
+"intention": "Barres qui doublent",
+"phrases": [
+{
+"texte": "À chaque pli, ça double. Normal.",
+"humeur": "neutre"
+},
+{
+"texte": "Dix plis, dix centimètres. Je me sens ridicule.",
+"humeur": "gene",
+"silence_ms": 700
+},
+{
+"texte": "Attends, je n'ai pas fini de",
+"humeur": "colere",
+"coupee": true
+}
+]
+},
+{
+"titre": "Le décollage",
+"intention": "Échelle verticale qui défile avec des repères",
+"phrases": [
+{
+"texte": "Vingt-sept plis. Plus haut que l'Everest, et toc.",
+"humeur": "fier"
+},
+{
+"texte": "Quarante-deux. Je suis derrière la Lune.",
+"humeur": "surprise"
+}
+]
+},
+{
+"titre": "La formule",
+"intention": "La formule écrite proprement",
+"phrases": [
+{
+"texte": "J'ai gagné. Je n'ai jamais touché une feuille de ma vie.",
+"humeur": "pensif"
+}
+]
+}
+]
+}

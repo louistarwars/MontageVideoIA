@@ -11,8 +11,6 @@ import java.text.Normalizer
 import kotlin.math.max
 import kotlin.math.min
 
-const val MILLION = 1_000_000L
-
 /** Ce qui parle à l'humain. Remplaçable dans les tests. */
 interface Humain {
     fun prevenir(titre: String, texte: String, cle: String = titre)
@@ -26,7 +24,7 @@ interface Humain {
 /** Exécute les outils demandés par l'IA, avec toutes les limites côté app : l'IA ne peut pas les contourner. */
 class Outillage(
     private val base: Acces, private val reglages: Reglages, private val fabrique: Fabrique, private val dossier: File,
-    private val youtube: () -> YouTube, private val humain: Humain, private val horloge: Horloge,
+    private val youtube: () -> YouTube, private val humain: Humain, private val horloge: Horloge, val tournage: Tournage,
 ) {
     private val t get() = horloge.maintenant()
     private val identite get() = reglages.v.identite ?: Identite()
@@ -37,14 +35,12 @@ class Outillage(
 
     suspend fun executer(s: SessionActive, nom: String, a: JsonObject): ResultatOutil = when (nom) {
         "dire_bonjour" -> { reglages.changer { it.copy(essaiMcpLe = t) }; ResultatOutil("Bien reçu : « ${a.exiger("message", 300)} ». La liaison marche, tu peux t'arrêter.") }
-        "lister_voix" -> ResultatOutil((try { fabrique.voix() } catch (e: ErreurRendu) { emptyList() }).take(25).joinToString("\n") { "${it.nom} — qualité ${it.qualite}/500, ${if (it.horsLigne) "hors ligne" else "en ligne"}" }.ifEmpty { "Aucune voix française : prends « defaut »." } + "\nPréfère une voix hors ligne de bonne qualité.")
         "choisir_identite" -> choisirIdentite(a)
         "dessiner_avatar" -> avatar(a)
         "dessiner_banniere" -> banniere(a.exiger("code", 40_000)).also { reglages.changer { e -> e.copy(identite = identite.copy(codeBanniere = a.txt("code")!!)) } }
         "lire_carnet" -> ResultatOutil(a.txt("page")?.takeIf { it.isNotBlank() }?.let { p -> base.page(cle(p))?.contenu ?: "Page vide." } ?: carnet(1500))
-        "ecrire_carnet" -> { val p = cle(a.exiger("page", 40)); base.mettre(Page(p, a.exiger("contenu", 6000), t)); ResultatOutil("Page « $p » enregistrée.") }
+        "ecrire_carnet" -> { val p = cle(a.exiger("page", 40)); if (p == "identite" && s.role != Role.NAISSANCE) throw RefusOutil("Cette page change avec ecrire_personnalite, à la renaissance. Note ce qui t'arrive dans « monde »."); base.mettre(Page(p, a.exiger("contenu", 6000), t)); ResultatOutil("Page « $p » enregistrée.") }
         "lire_stats" -> { rafraichir(); ResultatOutil(stats()) }
-        "creer_projet_video" -> creerProjet(a)
         "noter_decision_du_jour" -> decision(s, a)
         "programmer_publication" -> { envoyerVideo(videoDe(s, a)); ResultatOutil("C'est parti : la vidéo sera envoyée en privé, puis programmée. Ton humain a un délai pour l'annuler.") }
         "ecrire_script" -> script(video(s), a)
@@ -54,7 +50,7 @@ class Outillage(
         "regarder_images" -> regarder(video(s), a)
         "valider_apercu" -> { val v = video(s, Etape.APERCU); if (v.toursApercu == 0) throw RefusOutil("Regarde d'abord l'aperçu avec rendre_apercu."); maj(v.copy(etape = Etape.FINITION)); ResultatOutil("Validé. La suite (miniature, musique, titre) se fera dans une autre session : arrête-toi là.") }
         "creer_miniature" -> miniature(video(s), a)
-        "generer_musique" -> { val v = video(s, Etape.FINITION); val am = a.exiger("ambiance"); if (am !in Musique.AMBIANCES) throw RefusOutil("Ambiances possibles : ${Musique.AMBIANCES.joinToString()}"); maj(v.copy(musique = buildJsonObject { put("ambiance", am); put("tempo", (a.ent("tempo") ?: 84).coerceIn(56, 132)); put("graine", a.ent("graine") ?: 1) }.toString())); ResultatOutil("Musique $am prête. Elle passera sous ta voix.") }
+        "generer_musique" -> { val v = video(s, Etape.FINITION); val n = base.scenes(v.id).size; val sc = a.liste("scenes").mapNotNull { (it as? JsonPrimitive)?.intOrNull }.filter { it in 1..n }.distinct().sorted(); if (sc.isEmpty()) throw RefusOutil("Dis dans quelles scènes elle joue."); if (sc.size > maxOf(1, n / 2)) throw RefusOutil("Pas de tapis musical : ${maxOf(1, n / 2)} scène(s) au plus sur $n."); val am = a.exiger("ambiance"); if (am !in Musique.AMBIANCES) throw RefusOutil("Ambiances possibles : ${Musique.AMBIANCES.joinToString()}"); maj(v.copy(musique = buildJsonObject { put("ambiance", am); put("tempo", (a.ent("tempo") ?: 84).coerceIn(56, 132)); put("graine", a.ent("graine") ?: 1); putJsonArray("scenes") { sc.forEach { add(it) } } }.toString())); ResultatOutil("Musique $am prête, dans les scènes ${sc.joinToString()}.") }
         "rendre_final" -> final(video(s, Etape.FINITION))
         "modifier_video" -> modifier(videoDe(s, a), a)
         "gerer_playlists" -> { val v = videoDe(s, a); val p = a.exiger("playlist", 100); if (v.etape.surYoutube) { autorise(reglages.v.accords.publier, "publier"); youtube().playlist(p, v.youtubeId!!) }; maj(v.copy(playlist = p)); ResultatOutil("Rangée dans « $p ».") }
@@ -65,7 +61,7 @@ class Outillage(
         "ignorer" -> { val c = commentaire(s, a); base.mettre(c.copy(etat = "ignore", note = a.txt("raison")?.take(200))); ResultatOutil("Laissé.") }
         "masquer" -> { autorise(reglages.v.accords.masquer, "masquer des commentaires"); val c = commentaire(s, a); val r = a.exiger("raison", 300); youtube().masquer(c.id); base.mettre(c.copy(etat = "masque", note = r)); ResultatOutil("Masqué.") }
         "noter_idee" -> { val j = "idees:" + Temps.jour(t); if ((base.compteur(j) ?: 0) >= 15) throw RefusOutil("Assez d'idées pour aujourd'hui."); base.compter(j, 1); base.ajouter(Idee(texte = a.exiger("idee", 300), origine = "commentaires", ts = t)); ResultatOutil("Noté.") }
-        else -> throw RefusOutil("Outil inconnu.")
+        else -> tournage.executer(s, nom, a) ?: throw RefusOutil("Outil inconnu.")
     }
 
     // ---- Identité ----
@@ -82,7 +78,7 @@ class Outillage(
         val av = identite
         reglages.changer { e -> e.copy(identite = Identite(nom, pseudo, a.exiger("sujet", 600), a.exiger("ton", 400), a.exiger("public", 400), a.exiger("univers", 900), pres, a.exiger("mots_cles", 400), p,
             a.txt("police_titre")?.takeIf { it in Catalogue.POLICES } ?: av.policeTitre, a.txt("police_texte")?.takeIf { it in Catalogue.POLICES } ?: av.policeTexte,
-            Voix(a.txt("voix").orEmpty(), (a.dbl("voix_hauteur") ?: 1.0).toFloat().coerceIn(.7f, 1.4f), (a.dbl("voix_vitesse") ?: 1.0).toFloat().coerceIn(.8f, 1.3f)), av.codeAvatar, av.codeBanniere)) }
+            av.voix, av.codeAvatar, av.codeBanniere, av.codeLieu, av.objets, av.personnalite)) }
         return ResultatOutil("Enchantée, $nom. Dessine maintenant ton avatar, puis ta bannière.")
     }
     private suspend fun avatar(a: JsonObject): ResultatOutil {
@@ -90,9 +86,10 @@ class Outillage(
         val id = identite.copy(codeAvatar = a.exiger("code", 40_000))
         val f = tenter { fabrique.fixe("function render(ctx,t,B){B.avatar(ctx,B.W/2,B.H/2,B.W*.86,1,'content')}", 1000, 1000, true, id.nom, id) }
         // Quelques humeurs en plus, pour l'écran « En direct ».
-        for (h in listOf("content", "neutre", "pensif", "surprise")) runCatching { fichierIdentite("avatar-$h.png").writeBytes(fabrique.fixe("function render(ctx,t,B){B.avatar(ctx,B.W/2,B.H/2,B.W*.86,1,'$h')}", 512, 512, true, id.nom, id, transparent = true).octets) }
+        for (h in listOf("content", "neutre", "pensif", "surprise", "colere", "gene")) runCatching { fichierIdentite("avatar-$h.png").writeBytes(fabrique.fixe("function render(ctx,t,B){B.avatar(ctx,B.W/2,B.H/2,B.W*.86,1,'$h')}", 512, 512, true, id.nom, id, transparent = true).octets) }
         fichierIdentite("avatar.png").writeBytes(f.octets); reglages.changer { it.copy(identite = id) }
-        return ResultatOutil(listOf(Contenu.Texte("Te voilà, à la taille d'une photo de profil dans les commentaires." + defauts(f.problemes)), Contenu.Image(f.petitBase64)))
+        val jeu = tenter { fabrique.planches(Projet(1920, 1080, listOf(ScenePrete(1, "jeu", PLANCHE_JEU, IPS * 4, emptyList(), emptyList())), id, sousTitres = false), listOf(1 to 1.0), 960, 1) }
+        return ResultatOutil(listOf(Contenu.Texte("Te voilà, à la taille d'une photo de profil dans les commentaires. En dessous, tes humeurs, bouche fermée puis ouverte : est-ce qu'on les distingue sans légende ?" + defauts(f.problemes)), Contenu.Image(f.petitBase64)) + jeu.images.take(1).map { Contenu.Image(it) })
     }
     suspend fun banniere(code: String): ResultatOutil {
         val f = tenter { fabrique.fixe(code, 2560, 1440, false, identite.nom, identite) }
@@ -113,15 +110,6 @@ class Outillage(
         val id = a.txt("video_id")?.takeIf { it.isNotBlank() } ?: s.videoId ?: throw RefusOutil("Il manque video_id.")
         if (s.videoId != null && id != s.videoId) throw RefusOutil("Cette session ne concerne que la vidéo ${s.videoId}."); return base.video(id) ?: throw RefusOutil("Vidéo inconnue : $id")
     }
-    private suspend fun creerProjet(a: JsonObject): ResultatOutil {
-        val toutes = base.videos(); val encours = toutes.count { it.etape == Etape.IDEE || it.etape.enFabrication }
-        if (encours >= 3) throw RefusOutil("Déjà $encours vidéos en chantier : termines-en une ou jettes-en une.")
-        val nouv = a.exiger("nouveaute", 1200); if (nouv.length < 40) throw RefusOutil("Dis précisément ce que cette vidéo apporte de neuf, dans le fond et dans la mise en scène.")
-        val titre = a.exiger("titre", 100)
-        toutes.filter { it.etape != Etape.JETEE }.take(10).find { Textes.proches(it.titre, titre) > .75 }?.let { throw RefusOutil("Trop proche de « ${it.titre} ». Trouve un autre angle.") }
-        val v = Video("v" + Reglages.aleatoire(4), titre, a.exiger("promesse", 600), nouv, a.txt("format").takeIf { it == "9:16" } ?: "16:9", creeLe = t, majLe = t); base.mettre(v)
-        return ResultatOutil("Projet créé : video_id=${v.id}")
-    }
     @Volatile var rafraichir: suspend () -> Unit = {}
     @Volatile private var aDecide = ""
     /** Clé de la prochaine décision du jour. */
@@ -132,10 +120,11 @@ class Outillage(
         val v = a.txt("video_id")?.takeIf { it.isNotBlank() }?.let { base.video(it) ?: throw RefusOutil("Vidéo inconnue : $it") }
         when (choix) {
             "publier" -> { v ?: throw RefusOutil("Quelle vidéo ? Donne video_id."); if (v.etape != Etape.ENVOI && v.etape != Etape.A_POSTER) envoyerVideo(v) }
-            "commencer", "continuer" -> if (v == null || !(v.etape == Etape.IDEE || v.etape.enFabrication)) throw RefusOutil("Donne le video_id d'un projet en cours (creer_projet_video pour en ouvrir un).")
+            "continuer" -> if (v == null || !(v.etape == Etape.IDEE || v.etape.enFabrication)) throw RefusOutil("Donne le video_id d'un projet en cours.")
+            "ecrire" -> { if (!tournage.chambresOuvertes()) throw RefusOutil("La salle d'écriture a déjà tourné aujourd'hui. Pas de tournage de plus : prends une autre décision."); if (base.videos().count { it.etape == Etape.IDEE || it.etape.enFabrication } >= 3) throw RefusOutil("Déjà trois vidéos en chantier : termines-en une ou jettes-en une.") }
             "jeter" -> { v ?: throw RefusOutil("Quelle vidéo ? Donne video_id."); if (v.etape.surYoutube || v.etape == Etape.ENVOI || v.etape == Etape.A_POSTER) throw RefusOutil("Elle est déjà sur YouTube."); maj(v.copy(etape = Etape.JETEE)); dossierVideo(v.id).deleteRecursively() }
         }
-        base.mettre(Decision(cleDecision(j), choix, raison, v?.id, t)); aDecide = s.id; return ResultatOutil("Décision notée. Tu peux t'arrêter.")
+        base.mettre(Decision(cleDecision(j), choix, raison, if (choix == "ecrire") null else v?.id, t)); aDecide = s.id; return ResultatOutil("Décision notée. Tu peux t'arrêter.")
     }
     private suspend fun envoyerVideo(v: Video) {
         if (reglages.v.suspendu) throw RefusOutil("Les sorties sont suspendues pendant la refonte de la chaîne.")
@@ -150,36 +139,48 @@ class Outillage(
 
     // ---- Script et voix ----
     private suspend fun script(v: Video, a: JsonObject): ResultatOutil {
-        if (v.etape != Etape.IDEE && v.etape != Etape.SCRIPT) throw RefusOutil("La voix est déjà enregistrée : le script est figé.")
+        if (v.etape != Etape.MONTAGE && v.etape != Etape.SCRIPT) throw RefusOutil(if (v.etape == Etape.IDEE || v.etape == Etape.TOURNAGE || v.etape == Etape.DERUSHAGE) "Tourne et dérushe d'abord." else "La voix est déjà enregistrée : le montage est figé.")
+        val titre = a.exiger("titre", 100); Slop.titre(titre)?.let { throw RefusOutil(it) }
         val sc = a.objets("scenes"); if (sc.size !in 2..18) throw RefusOutil("Entre 2 et 18 scènes, tu en donnes ${sc.size}.")
-        val scenes = ArrayList<Scene>(); val phrases = ArrayList<Phrase>()
+        val scenes = ArrayList<Scene>(); val phrases = ArrayList<Phrase>(); val rushes = base.rushes(v.id).associateBy { it.id }
         sc.forEachIndexed { i, o ->
-            scenes += Scene(v.id, i + 1, o.txt("titre").orEmpty().take(120), o.exiger("intention", 1500))
-            val ph = o.textes("phrases").map { it.trim() }.filter { it.isNotEmpty() }; if (ph.isEmpty()) throw RefusOutil("Scène ${i + 1} : aucune phrase.")
-            ph.forEachIndexed { k, p -> if (p.length > 260) throw RefusOutil("Scène ${i + 1}, phrase ${k + 1} : trop longue à l'oral (${p.length} caractères, vise moins de 160)."); phrases += Phrase(v.id, i + 1, k, p) }
+            scenes += Scene(v.id, i + 1, o.txt("titre").orEmpty().take(120), o.exiger("intention", 1500), miseEnScene = o.boo("mise_en_scene") == true)
+            val ph = o.liste("phrases").mapNotNull { e -> when (e) { is JsonObject -> e; is JsonPrimitive -> buildJsonObject { put("texte", e.content) }; else -> null } }.filter { !it.txt("texte").isNullOrBlank() }
+            ph.forEachIndexed { k, x -> val p = x.txt("texte")!!.trim(); val ou = "Scène ${i + 1}, réplique ${k + 1}"
+                if (p.length > 260) throw RefusOutil("$ou : trop longue à l'oral (${p.length} caractères, vise moins de 160).")
+                val qui = x.txt("qui").orEmpty().trim().let { if (Textes.normaliser(it) == Textes.normaliser(identite.nom) || Textes.normaliser(it) in setOf("moi", "elle")) "" else it }; val n = x.lng("rush") ?: 0L
+                if (n > 0) { val r = rushes[n] ?: throw RefusOutil("$ou : rush n° $n inconnu."); if (!Arbitre.cite(p, r.texte)) throw RefusOutil("$ou : ce n'est pas ce qui est écrit dans le rush n° $n. Une citation ne se retouche pas (tu peux couper avec …). Le rush dit : « ${r.texte.take(300)} »"); if (qui.isNotEmpty() && !r.qui.equals(qui, true)) throw RefusOutil("$ou : c'est ${r.qui} qui a dit ça, pas $qui.") }
+                else if (qui.isNotEmpty() && !scenes.last().miseEnScene) throw RefusOutil("$ou : $qui n'a pas dit ça dans les rushes. Cite un vrai rush, ou déclare la scène en mise en scène.")
+                phrases += Phrase(v.id, i + 1, k, tournage.masquer(p), qui = qui, humeur = x.txt("humeur")?.takeIf { it in Catalogue.HUMEURS } ?: "neutre", avantMs = (x.lng("silence_ms") ?: 0).coerceIn(0, 2500), coupee = x.boo("coupee") == true, rush = n) }
         }
-        val duree = Calage.projet(v, scenes, phrases, identite).dureeMs / 1000; val max = if (v.format == "9:16") 170 else 600
-        if (duree > max) throw RefusOutil("Trop long : environ $duree s pour un maximum de $max s. Coupe.")
+        if (phrases.isEmpty()) throw RefusOutil("Aucune réplique.")
+        if (phrases.count { it.rush > 0 } < 2 && !v.nouveaute.startsWith("L'échec")) throw RefusOutil("Presque rien de ce qui a été tourné n'est dans le montage : cite au moins 2 rushes mot pour mot.")
+        val duree = Calage.projet(v, scenes, phrases, identite).dureeMs / 1000; val max = if (v.pilote) 95 else if (v.format == "9:16") 170 else 900
+        if (duree > max) throw RefusOutil("Trop long : environ $duree s pour un maximum de $max s. Coupe."); if (v.pilote && duree < 50) throw RefusOutil("Trop court : environ $duree s, un pilote en fait 60 à 90.")
         val src = a.textes("sources").filter { it.startsWith("http") }.distinct().take(20)
         base.viderScenes(v.id); base.viderPhrases(v.id); scenes.forEach { base.mettre(it) }; base.mettrePhrases(phrases)
-        maj(v.copy(titre = a.exiger("titre", 100), sources = src.enJson().toString(), etape = Etape.SCRIPT))
-        return ResultatOutil("Script enregistré : ${scenes.size} scènes, environ $duree s." + if (src.isEmpty()) " Attention : aucune source. Si tu affirmes des faits, ajoutes-en." else "")
+        maj(v.copy(titre = titre, sources = src.enJson().toString(), etape = Etape.SCRIPT))
+        return ResultatOutil("Montage enregistré : ${scenes.size} scènes, environ $duree s, ${phrases.count { it.rush > 0 }} citations vérifiées." + if (v.etape == Etape.MONTAGE) " Il sera testé à froid dans une autre session : arrête-toi là." else "")
     }
     private suspend fun voix(v: Video): ResultatOutil {
-        if (v.etape != Etape.SCRIPT) throw RefusOutil("Pas de script à enregistrer, ou voix déjà faite.")
-        val d = File(dossierVideo(v.id), "voix"); val l = base.phrases(v.id).map { p ->
-            if (p.wav != null && File(p.wav).exists()) p else { val f = File(d, "s${p.scene}-${p.ordre}.wav"); d.mkdirs(); p.copy(wav = f.path, dureeMs = tenter { fabrique.dire(p.texte, identite.voix, f) }).also { base.mettrePhrases(listOf(it)) } } }
+        if (v.etape != Etape.SCRIPT) throw RefusOutil("Pas de montage à enregistrer, ou voix déjà faite.")
+        val ph = base.phrases(v.id); if (v.testReussi != tournage.empreinte(ph)) throw RefusOutil("Ce texte n'a pas réussi le test : tester_script d'abord.")
+        val d = File(dossierVideo(v.id), "voix"); val l = ph.map { p ->
+            if (p.wav != null && File(p.wav).exists()) p else { val f = File(d, "s${p.scene}-${p.ordre}.wav"); d.mkdirs(); p.copy(wav = f.path, dureeMs = tenter { fabrique.dire(p.texte, Comedie.voix(if (p.qui.isEmpty()) identite.voix else Comedie.voixDe(p.qui, identite.voix), p.humeur), f, p.coupee) }).also { base.mettrePhrases(listOf(it)) } } }
         maj(v.copy(etape = Etape.SCENES)); val pr = Calage.projet(v, base.scenes(v.id), l, identite)
         return ResultatOutil("Voix enregistrée. Durée totale : ${pr.dureeMs / 1000} s.\n" + pr.scenes.joinToString("\n") { "scène ${it.numero} : ${it.dureeMs / 1000.0} s" } + "\nTu dessineras dans une autre session : arrête-toi là.")
     }
 
     // ---- Images ----
-    suspend fun projet(v: Video) = Calage.projet(v, base.scenes(v.id), base.phrases(v.id), identite)
+    suspend fun projet(v: Video) = Calage.projet(v, base.scenes(v.id), base.phrases(v.id), identite, parties(v))
+    /** Les vraies positions de ses jeux, pour les rejouer à l'image. */
+    private suspend fun parties(v: Video): JsonObject { val js = base.jeux(v.id); if (js.isEmpty()) return JsonObject(emptyMap()); val rs = base.rushes(v.id).filter { it.genre == "etat_jeu" }; return buildJsonObject { js.forEach { j -> putJsonObject(j.id) { put("code", j.code); putJsonArray("etats") { rs.filter { it.fil == j.id }.forEach { r -> lireObjet(r.texte)?.let { add(it) } } } } } } }
     private suspend fun scene(v: Video, a: JsonObject): ResultatOutil {
         if (v.etape != Etape.SCENES && v.etape != Etape.APERCU) throw RefusOutil("Les scènes ne se modifient plus à l'étape « ${v.etape.libelle} ».")
+        Slop.scene(a.txt("code").orEmpty())?.let { throw RefusOutil(it) }
         val n = a.ent("numero") ?: throw RefusOutil("Il manque « numero »."); val s = base.scenes(v.id).find { it.numero == n } ?: throw RefusOutil("Scène $n inconnue.")
         val neuf = s.copy(code = a.exiger("code", 40_000), bruitages = JsonArray(a.objets("bruitages").take(12)).toString(), rendue = false, probleme = null)
-        val sc = Calage.projet(v, listOf(neuf), base.phrases(v.id), identite); val d = sc.scenes[0].dureeMs / 1000.0
+        val sc = Calage.projet(v, listOf(neuf), base.phrases(v.id), identite, parties(v)); val d = sc.scenes[0].dureeMs / 1000.0
         val r = tenter { fabrique.planches(sc, listOf(.15, .55, .92).map { n to d * it }) }
         ScenesRendues(File(dossierVideo(v.id), "rendu")).oublier(n)
         base.mettre(neuf.copy(probleme = r.problemes.firstOrNull())); r.images.firstOrNull()?.let { enregistrerApercu(v.id, it) }
@@ -199,7 +200,7 @@ class Outillage(
     private suspend fun regarder(v: Video, a: JsonObject): ResultatOutil {
         val n = a.ent("scene") ?: throw RefusOutil("Il manque « scene »."); val p = projet(v); val s = p.scenes.find { it.numero == n && it.code.isNotBlank() } ?: throw RefusOutil("Scène $n sans code.")
         val i = a.liste("instants").mapNotNull { (it as? JsonPrimitive)?.doubleOrNull }.take(6).map { n to it.coerceIn(0.0, s.dureeMs / 1000.0 - .04) }.ifEmpty { listOf(n to s.dureeMs / 2000.0) }
-        val r = tenter { fabrique.planches(Projet(p.w, p.h, listOf(s), identite), i, 640, 2) }; return ResultatOutil(listOf(Contenu.Texte("Scène $n." + defauts(r.problemes))) + r.images.map { Contenu.Image(it) })
+        val r = tenter { fabrique.planches(Projet(p.w, p.h, listOf(s), identite, jeux = p.jeux), i, 640, 2) }; return ResultatOutil(listOf(Contenu.Texte("Scène $n." + defauts(r.problemes))) + r.images.map { Contenu.Image(it) })
     }
     private suspend fun miniature(v: Video, a: JsonObject): ResultatOutil {
         if (v.etape != Etape.FINITION) throw RefusOutil("La miniature se dessine à l'étape des finitions."); val (w, h) = Calage.taille(v.format)
@@ -207,16 +208,17 @@ class Outillage(
         return ResultatOutil(listOf(Contenu.Texte("Miniature à sa taille réelle dans une liste sur mobile. Est-ce qu'on comprend en une demi-seconde ?" + defauts(f.problemes)), Contenu.Image(f.petitBase64)))
     }
     private suspend fun final(v: Video): ResultatOutil {
-        val m = listOfNotNull("la miniature".takeIf { v.miniature == null }, "la musique".takeIf { v.musique.isEmpty() }, "la description (modifier_video)".takeIf { v.description.length < 40 })
+        val m = listOfNotNull("la miniature".takeIf { v.miniature == null }, "ce que cet épisode change (noter_consequence)".takeIf { v.consequence.isEmpty() }, "la description (modifier_video)".takeIf { v.description.length < 40 })
         if (m.isNotEmpty()) throw RefusOutil("Il manque encore ${m.joinToString(", ")}."); maj(v.copy(etape = Etape.RENDU, renduDemande = true, echecs = 0, prochainEssai = 0)); return ResultatOutil("Rendu demandé : l'app s'en occupe. Arrête-toi là.")
     }
     private suspend fun modifier(v: Video, a: JsonObject): ResultatOutil {
+        a.txt("titre")?.let { x -> Slop.titre(x)?.let { throw RefusOutil(it) } }
         val n = v.copy(titre = a.txt("titre")?.trim()?.takeIf { it.isNotEmpty() }?.take(100) ?: v.titre, description = a.txt("description")?.trim()?.take(3500) ?: v.description, motsCles = a.txt("mots_cles")?.take(450) ?: v.motsCles)
         if (v.etape.surYoutube) { autorise(reglages.v.accords.publier, "publier"); youtube().modifier(v.youtubeId!!, fiche(n, base.envoi(v.id)?.marque.orEmpty())) }; maj(n); return ResultatOutil("Enregistré.")
     }
     fun fiche(v: Video, marque: String): Fiche {
         val src = runCatching { (J.parseToJsonElement(v.sources) as JsonArray).map { (it as JsonPrimitive).content } }.getOrDefault(emptyList())
-        return Fiche(v.titre, v.description + (if (src.isEmpty()) "" else "\n\nSources :\n" + src.joinToString("\n") { "• $it" }) + "\n\n${identite.nom} est une intelligence artificielle : textes, images, voix et montage sont produits par elle.", v.motsCles.split(',').map { it.trim() }, marque)
+        return Fiche((if (v.pilote) "[Pilote] " else "") + v.titre, v.description + (if (v.boiteNoire.isEmpty()) "" else "\n\nExtrait de ma boîte noire :\n" + v.boiteNoire) + (if (src.isEmpty()) "" else "\n\nSources :\n" + src.joinToString("\n") { "• $it" }) + "\n\n${identite.nom} est une intelligence artificielle : textes, images, voix et montage sont produits par elle.", v.motsCles.split(',').map { it.trim() }, marque)
     }
 
     // ---- Chaîne, posts, chiffres ----
@@ -238,7 +240,7 @@ class Outillage(
         val vs = base.videos().associateBy { it.id }; val m = base.mesures().groupBy { it.videoId }.mapValues { it.value.sortedBy { x -> x.jour } }
         val l = m.mapNotNull { (id, x) -> val v = vs[id] ?: return@mapNotNull null; val f = x.last(); val avant = x.dropLast(1).lastOrNull()
             "- « ${v.titre} » (${v.format}, ${v.dureeMs / 1000} s, sortie ${v.publieeLe?.let { Temps.jour(it) } ?: "?"}) : ${f.vues} vues" + (avant?.let { " (+${f.vues - it.vues} depuis ${it.jour})" } ?: "") + ", ${f.jaimes} j'aime, ${f.commentaires} commentaires" + (if (f.retention > 0) ", regardée à ${f.retention.toInt()} % en moyenne (${f.dureeMoyenneS.toInt()} s), ${f.abonnes} abonnés gagnés" else "") }
-        val n = reglages.v.abonnes; val million = if (n >= 0) "Abonnés : $n. Il en manque ${maxOf(0, MILLION - n)} pour le million." else "Abonnés : pas encore de relevé. Objectif : un million."
+        val n = reglages.v.abonnes; val million = if (n >= 0) "Abonnés : $n." else "Abonnés : pas encore de relevé."
         val quand = reglages.v.derniereStats.takeIf { it > 0 }?.let { "\nRelevé fait ${Temps.court(it)}." }.orEmpty()
         // Choix de l'humain : sous 99 %, on ne lui en parle pas, pour qu'elle ne se retienne pas de travailler. Un relevé périmé ne compte pas.
         val forfait = if (reglages.v.utilisation >= .99 && t < reglages.v.utilisationFin) "\nTon forfait est presque épuisé jusqu'à ${Temps.court(reglages.v.utilisationFin)} : ne lance rien de long d'ici là." else ""
@@ -268,6 +270,15 @@ class Outillage(
         return ResultatOutil("Réponse envoyée.")
     }
 }
+
+/** Elle joue : l'humeur s'entend, et chaque copie a sa propre voix. */
+object Comedie {
+    fun voix(v: Voix, humeur: String): Voix { val (h, w) = when (humeur) { "content" -> 1.04f to 1.05f; "surprise" -> 1.1f to 1.08f; "pensif" -> .97f to .9f; "gene" -> 1.02f to .86f; "colere" -> 1.06f to 1.16f; "mauvaise_foi" -> .98f to 1.1f; "peur" -> 1.12f to 1.12f; "fier" -> .95f to .95f; "vide" -> .94f to .82f; else -> 1f to 1f }; return v.copy(hauteur = v.hauteur * h, vitesse = v.vitesse * w) }
+    fun voixDe(copie: String, elle: Voix): Voix { val h = kotlin.math.abs(copie.lowercase().hashCode()); val bases = VoixEmbarquee.NOMS.toList(); val t = Timbres.NOMS.keys.toList().filter { it != elle.timbre }; return Voix(bases[h % bases.size], .8f + (h / 7 % 9) * .06f, .95f + (h / 63 % 5) * .05f, t[h / 11 % t.size]) }
+}
+
+/** Toutes ses humeurs sur une image, bouche fermée puis ouverte. */
+private const val PLANCHE_JEU = "function render(ctx,t,B){const h=['neutre','content','surprise','pensif','gene','colere','mauvaise_foi','peur','fier','vide'];h.forEach((x,i)=>{const X=192+(i%5)*384,Y=250+Math.floor(i/5)*520;B.avatar(ctx,X-90,Y,190,1,x,{bouche:0});B.avatar(ctx,X+90,Y,190,1,x,{bouche:1});B.texte(ctx,x,X,Y+190,{taille:44,alignement:'center'})})}"
 
 object Textes {
     fun normaliser(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), "").replace(Regex(" +"), " ").trim()

@@ -31,6 +31,8 @@ class SessionActive(
     @Volatile var fin: Evenement.Fin? = null
     @Volatile var limite: Evenement.Limite? = null
     val ouverte: Boolean get() = !issue.isCompleted
+    /** Ce qu'une copie a répondu. */
+    val recu = StringBuffer()
 }
 
 /** Ce qui fait tourner une session : le vrai Claude Code dans Termux, ou la démo. */
@@ -66,7 +68,7 @@ class Sessions(
     val url get() = "http://127.0.0.1:${serveur.portReel}"
     private val actives = ConcurrentHashMap<String, SessionActive>()
     @Volatile private var code: Pair<String, Long>? = null
-    val enCours: SessionActive? get() = actives.values.firstOrNull { it.ouverte }
+    val enCours: SessionActive? get() = actives.values.firstOrNull { it.ouverte && it.role != Role.COPIE }
 
     fun codeAppairage(): String { val c = Reglages.aleatoire(5); code = c to horloge.maintenant() + 15 * 60_000; return c }
 
@@ -98,7 +100,8 @@ class Sessions(
     fun recevoir(s: SessionActive, e: Evenement) {
         s.dernierSigne = horloge.maintenant(); s.demarree = true
         when (e) {
-            is Evenement.Pensee -> dire(s, "pensee", e.texte)
+            is Evenement.Pensee -> if (s.role == Role.COPIE) s.recu.append(e.texte).append('\n') else dire(s, "pensee", e.texte)
+            is Evenement.Fenetres -> reglages.changer { it.copy(forfait5h = e.cinqHeures ?: it.forfait5h, forfaitSemaine = e.semaine ?: it.forfaitSemaine) }
             is Evenement.Action -> dire(s, "action", Phrases.action(e.outil, e.arguments))
             is Evenement.Limite -> {
                 if (e.utilisation != null) reglages.changer { it.copy(utilisation = e.utilisation, utilisationFin = (e.resetEpoch ?: 0) * 1000, limiteType = e.type ?: it.limiteType) }
@@ -154,7 +157,7 @@ class Sessions(
             "session" -> {
                 val s = actives[c.getOrNull(1).orEmpty()]?.takeIf { it.ouverte } ?: return Reponse(410)
                 when (c.getOrNull(2)) {
-                    "mcp.json" -> Reponse.json(buildJsonObject { putJsonObject("mcpServers") { putJsonObject("plateau") { put("type", "http"); put("url", "$url/mcp/${s.id}"); putJsonObject("headers") { put("Authorization", "Bearer ${s.jeton}") }; put("timeout", 1_500_000); put("alwaysLoad", true) } } }.toString())
+                    "mcp.json" -> if (s.outils.isEmpty()) Reponse.json("{\"mcpServers\":{}}") else Reponse.json(buildJsonObject { putJsonObject("mcpServers") { putJsonObject("plateau") { put("type", "http"); put("url", "$url/mcp/${s.id}"); putJsonObject("headers") { put("Authorization", "Bearer ${s.jeton}") }; put("timeout", 1_500_000); put("alwaysLoad", true) } } }.toString())
                     "systeme.txt" -> Reponse.texte(s.systeme)
                     "demande.txt" -> Reponse.texte(s.demande)
                     "reglage.txt" -> Reponse.texte("${s.modele}\n${s.tours}\n${if (s.role.web) "WebSearch,WebFetch" else "-"}\n${((if (s.role.web) listOf("WebSearch", "WebFetch") else emptyList()) + s.outils.map { "mcp__plateau__${it.nom}" }).joinToString(",")}\n")
@@ -189,11 +192,16 @@ object Temps {
 object Phrases {
     fun action(o: String, a: JsonObject) = when (o) {
         "lire_carnet" -> "Je relis mon carnet"; "ecrire_carnet" -> "J'écris dans mon carnet : ${a.txt("page")}"; "WebSearch" -> "Je cherche : ${a.txt("query")}"; "WebFetch" -> "Je lis ${a.txt("url")}"
-        "creer_projet_video" -> "J'ouvre un projet : ${a.txt("titre")}"; "ecrire_script" -> "J'écris le script de « ${a.txt("titre")} »"; "generer_voix" -> "J'enregistre ma voix"; "ecrire_scene" -> "Je dessine la scène ${a.txt("numero")}"
+        "ecrire_script" -> "Je monte « ${a.txt("titre")} »"; "generer_voix" -> "J'enregistre ma voix"; "ecrire_scene" -> "Je dessine la scène ${a.txt("numero")}"
         "rendre_apercu" -> "Je me projette l'aperçu"; "regarder_images" -> "Je regarde la scène ${a.txt("scene")} de près"; "valider_apercu" -> "Je valide : ${a.txt("avis")}"; "creer_miniature" -> "Je dessine la miniature"; "generer_musique" -> "Je compose une musique ${a.txt("ambiance")}"
         "rendre_final" -> "Je lance le rendu final"; "programmer_publication" -> "Je l'envoie sur YouTube"; "modifier_video" -> "Je peaufine le titre et la description"; "gerer_playlists" -> "Je range mes vidéos"; "modifier_chaine" -> "Je retouche ma chaîne"; "lire_stats" -> "Je regarde mes chiffres"
         "preparer_post" -> "Je prépare un post"; "prevenir_mon_humain" -> "Je préviens mon humain"; "repondre" -> "Je réponds : ${a.txt("texte")}"; "ignorer" -> "Je laisse passer un commentaire"; "masquer" -> "Je masque un commentaire"; "noter_idee" -> "Je note une idée : ${a.txt("idee")}"
-        "noter_decision_du_jour" -> "Décision : ${a.txt("choix")}. ${a.txt("raison")}"; "choisir_identite" -> "Je m'appellerai ${a.txt("nom")}"; "dessiner_avatar" -> "Je me dessine"; "dessiner_banniere" -> "Je dessine ma bannière"; "lister_voix" -> "J'écoute les voix disponibles"; "dire_bonjour" -> "Je dis bonjour"
+        "noter_decision_du_jour" -> "Décision : ${a.txt("choix")}. ${a.txt("raison")}"; "choisir_identite" -> "Je m'appellerai ${a.txt("nom")}"; "dessiner_avatar" -> "Je me dessine"; "dessiner_banniere" -> "Je dessine ma bannière"; "dire_bonjour" -> "Je dis bonjour"
+        "proposer_pitchs" -> "Salle d'écriture : vingt idées sur la table"; "choisir_pitch" -> "Je tourne le pitch ${a.txt("numero")} : ${a.txt("raison")}"; "etat_du_corps" -> "Je prends mes constantes"; "noter_rush" -> "Rush : ${a.txt("texte")}"
+        "creer_copies" -> "J'ouvre une partie : ${a.txt("nom")}"; "parler_a_copie" -> "À ${a.txt("copie")} : ${a.txt("message")}"; "fabriquer_jeu" -> "Je fabrique un jeu : ${a.txt("nom")}"; "jouer_coup" -> "Je joue : ${a.txt("coup")}"; "faire_jouer_copies" -> "Je fais jouer mes copies"
+        "demander_au_public" -> "Question pour le public : ${a.txt("texte")}"; "lire_reponses" -> "Je lis les réponses du public"; "voir_images" -> "Je regarde ce que les gens ont dessiné"; "arc_long" -> "Mon histoire en cours : ${a.txt("titre") ?: a.txt("action")}"; "boite_aux_lettres" -> if (a.txt("action") == "lire") "J'ouvre la boîte aux lettres" else "Boîte aux lettres : je choisis de ${a.txt("action")}"
+        "boite_noire" -> "J'ouvre ma boîte noire"; "finir_tournage" -> "Coupez ! ${a.txt("bilan")}"; "jeter_tournage" -> "Je jette : ${a.txt("raison")}"; "lire_rushes" -> "Je relis les rushes"; "choisir_moments" -> "Je garde ${a.objets("moments").size} moments"; "tester_script" -> "Je fais tester le montage à l'aveugle"
+        "noter_consequence" -> "Ce que ça change : ${a.txt("texte")}"; "arreter_format" -> "J'arrête « ${a.txt("nom")} »"; "ecrire_personnalite" -> "J'écris qui je suis"; "essayer_voix" -> "Je fabrique des voix"; "choisir_voix" -> "Ma voix : ${a.txt("raison")}"; "dessiner_lieu" -> "Je dessine l'endroit où je vis"; "choisir_suite" -> "La suite : ${a.txt("raison")}"
         else -> o
     }.take(400)
 }

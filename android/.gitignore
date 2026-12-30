@@ -5,3 +5,7 @@ signature.properties
 *.jks
 *.keystore
 .kotlin/
+
+# Moteur et modèles de voix : outils/preparer-voix.sh
+app/libs/
+app/src/main/assets/voix/

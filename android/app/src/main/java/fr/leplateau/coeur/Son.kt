@@ -129,9 +129,9 @@ class Musique(ambiance: String, tempo: Int, graine: Int) {
 }
 
 object Bruitages {
-    val NOMS = listOf("pop", "souffle", "clochette", "impact", "clic")
+    val NOMS = listOf("pop", "souffle", "clochette", "impact", "clic", "buzzer", "bug", "tambour", "rembobine", "tension")
     fun son(nom: String): ShortArray {
-        val r = Random(4); val n = (HZ * when (nom) { "souffle" -> .55; "clochette" -> .9; "impact" -> .6; "pop" -> .14; else -> .04 }).toInt()
+        val r = Random(4); val n = (HZ * when (nom) { "souffle" -> .55; "clochette" -> .9; "impact" -> .6; "pop" -> .14; "buzzer" -> .55; "bug" -> .28; "tambour" -> 1.1; "rembobine" -> .7; "tension" -> 1.6; else -> .04 }).toInt()
         var f = 0.0; var ph = 0.0
         return ShortArray(n) { i ->
             val t = i.toDouble() / HZ; val u = i.toDouble() / n
@@ -139,6 +139,11 @@ object Bruitages {
                 "souffle" -> { f += ((r.nextDouble() * 2 - 1) - f) * (.03 + .25 * sin(PI * u)); f * sin(PI * u) * 1.6 }
                 "clochette" -> (sin(2 * PI * 1568 * t) + .5 * sin(2 * PI * 2637 * t) + .25 * sin(2 * PI * 4186 * t)) * exp(-t * 6) * .45
                 "impact" -> { ph += 2 * PI * (45 + 90 * exp(-t * 18)) / HZ; sin(ph) * exp(-t * 7) }
+                "buzzer" -> (if (sin(2 * PI * 146 * t) > 0) .5 else -.5) * (1 - u) * .8
+                "bug" -> { val k = (t * 45).toInt(); val g = Random(k); (if (g.nextInt(3) == 0) 0.0 else sin(2 * PI * (200 + g.nextInt(2400)) * t)) * .5 }
+                "tambour" -> { val k = t % .11; ph += 2 * PI * (70 + 60 * exp(-k * 40)) / HZ; (sin(ph) * exp(-k * 30) + (r.nextDouble() * 2 - 1) * .2 * exp(-k * 60)) * (.3 + .7 * u) }
+                "rembobine" -> { ph += 2 * PI * (300 + 2600 * u + 250 * sin(t * 90)) / HZ; sin(ph) * .4 * sin(PI * u) }
+                "tension" -> { ph += 2 * PI * (110 + 18 * u) / HZ; (sin(ph) + .6 * sin(ph * 1.06) + .3 * sin(ph * 2.02)) * .35 * u * (1 - u.pow(14)) }
                 "pop" -> { ph += 2 * PI * (260 + 700 * u) / HZ; sin(ph) * exp(-t * 28) }
                 else -> (r.nextDouble() * 2 - 1) * exp(-t * 260)
             }
@@ -154,6 +159,8 @@ class Mixeur(
     private val effets: List<Pair<Long, String>>,
     private val musique: Musique?,
     private val volumeMusique: Double = .30,
+    /** Moments où la musique joue ; vide = partout. Le silence fait partie du montage. */
+    private val plages: List<LongRange> = emptyList(),
 ) {
     var plusLongSilenceMs = 0L; private set
 
@@ -161,7 +168,7 @@ class Mixeur(
         val total = dureeMs * HZ / 1000; val bloc = 1024
         val file = voix.sortedBy { it.first }; var iv = 0; var cv: ShortArray? = null; var dv = 0L
         val sons = effets.map { it.first * HZ / 1000 to Bruitages.son(it.second) }
-        var env = 0.0; var muet = 0L; var pos = 0L
+        var env = 0.0; var muet = 0L; var pos = 0L; var ouvert = 0.0
         while (pos < total) {
             val n = min(bloc.toLong(), total - pos).toInt(); val out = ShortArray(n * 2); var niveau = 0
             for (i in 0 until n) {
@@ -176,7 +183,9 @@ class Mixeur(
                 musique?.let { m ->
                     val k = (p % m.gauche.size).toInt()
                     val bord = min(1.0, min(p / (HZ * 1.2), (total - p) / (HZ * 2.0)))
-                    val vol = volumeMusique * (1 - .68 * env) * bord
+                    val ms = p * 1000 / HZ; val la = if (plages.isEmpty() || plages.any { ms in it }) 1.0 else 0.0
+                    ouvert += (la - ouvert) / (HZ * .03)
+                    val vol = volumeMusique * (1 - .68 * env) * bord * ouvert
                     g += m.gauche[k] * vol; d += m.droite[k] * vol
                 }
                 for ((s0, s) in sons) { val k = p - s0; if (k >= 0 && k < s.size) { g += s[k.toInt()] * .6; d += s[k.toInt()] * .6 } }
@@ -194,4 +203,49 @@ class Mixeur(
 object SousTitres {
     fun srt(p: List<Triple<Long, Long, String>>): String = p.mapIndexed { i, (d, f, t) -> "${i + 1}\n${h(d)} --> ${h(f)}\n$t\n" }.joinToString("\n")
     private fun h(ms: Long) = "%02d:%02d:%02d,%03d".format(ms / 3600000, ms / 60000 % 60, ms / 1000 % 60, ms % 1000)
+}
+
+/** Donne à une voix de synthèse un grain reconnaissable, assumé comme non humain. */
+object Timbres {
+    val NOMS = mapOf(
+        "nu" to "la voix telle quelle", "double" to "deux voix très légèrement décalées qui parlent ensemble", "metal" to "un fin résonateur métallique, comme parler dans un tube",
+        "radio" to "bande étroite et saturée, un talkie-walkie", "eraille" to "saturée, un peu cassée dans les forts", "pixel" to "grain numérique, basse résolution", "ombre" to "une octave fantôme en dessous",
+    )
+    /** Hauteur : lire plus vite ou plus lentement déplace aussi le timbre, ce qui éloigne la voix d'un humain ordinaire. */
+    fun hauteur(s: ShortArray, h: Float): ShortArray {
+        if (abs(h - 1f) < .01f || s.isEmpty()) return s
+        return ShortArray((s.size / h).toInt()) { i -> val x = i * h.toDouble(); val k = x.toInt().coerceAtMost(s.size - 1); val f = x - k; val a = s[k].toDouble(); val b = s[(k + 1).coerceAtMost(s.size - 1)].toDouble(); (a + (b - a) * f).roundToInt().toShort() }
+    }
+    fun appliquer(nom: String, s: ShortArray): ShortArray {
+        val n = s.size; if (n == 0 || nom == "nu") return s
+        val x = DoubleArray(n) { s[it] / 32768.0 }; val y = DoubleArray(n)
+        fun lu(p: Double): Double { val k = floor(p).toInt(); if (k < 0 || k + 1 >= n) return 0.0; return x[k] + (x[k + 1] - x[k]) * (p - k) }
+        when (nom) {
+            "double" -> for (i in 0 until n) { val t = i.toDouble() / HZ; y[i] = .7 * x[i] + .5 * lu(i - HZ * (.017 + .0025 * sin(2 * PI * .9 * t))) + .32 * lu(i - HZ * (.029 + .002 * sin(2 * PI * 1.3 * t + 1))) }
+            "metal" -> { val d1 = HZ * 41 / 10000; val d2 = HZ * 67 / 10000; for (i in 0 until n) { val a = if (i >= d1) y[i - d1] else 0.0; val b = if (i >= d2) y[i - d2] else 0.0; y[i] = x[i] * .75 + a * .42 + b * .24 } }
+            "radio" -> { var bas = 0.0; var haut = 0.0; var h2 = 0.0; for (i in 0 until n) { bas += (x[i] - bas) * .36; haut += (bas - haut) * .045; val v = bas - haut; h2 += (v - h2) * .5; y[i] = tanh(h2 * 5.5) * .5 } }
+            "eraille" -> { var e = 0.0; for (i in 0 until n) { e = max(abs(x[i]), e * .9995); y[i] = tanh(x[i] * (2.2 + 5 * e)) * .55 + .12 * x[i] * sin(2 * PI * 67 * i / HZ) } }
+            "pixel" -> { var g = 0.0; for (i in 0 until n) { if (i % 6 == 0) g = (x[i] * 40).roundToInt() / 40.0; y[i] = .62 * g + .38 * x[i] } }
+            "ombre" -> { // octave basse par chevauchement de deux têtes de lecture deux fois plus lentes
+                val f = HZ * 46 / 1000; for (i in 0 until n) { var o = 0.0; for (k in 0..1) { val q = (i + k * f / 2) % f; val w = .5 - .5 * cos(2 * PI * q / f); o += w * lu(i - q / 2.0 - f * .0) }; y[i] = .72 * x[i] + .55 * o } }
+            else -> return s
+        }
+        val pic = y.maxOf { abs(it) }.coerceAtLeast(1e-4); val k = min(1.0, .97 / pic)
+        return ShortArray(n) { (y[it] * k * 32767).roundToInt().coerceIn(-32768, 32767).toShort() }
+    }
+    /** Volume de la voix 15 fois par seconde, de 0 à 9 : la bouche du personnage suit le vrai son. */
+    fun bouche(s: ShortArray): String {
+        val pas = HZ / 15; if (s.isEmpty()) return ""
+        val v = (0 until (s.size + pas - 1) / pas).map { b -> var e = 0.0; val d = b * pas; val f = min(s.size, d + pas); for (i in d until f) e += s[i].toDouble() * s[i]; sqrt(e / (f - d)) }
+        val m = v.max().coerceAtLeast(1.0); return v.joinToString("") { (it / m * 9).roundToInt().coerceIn(0, 9).toString() }
+    }
+    /** Hauteur médiane (Hz) et part d'aigus : de quoi décrire une voix à quelqu'un qui n'entend pas. */
+    fun mesurer(s: ShortArray): Pair<Int, Int> {
+        val f0 = ArrayList<Double>(); val r = 4; val x = DoubleArray(s.size / r) { s[it * r].toDouble() }; val hz = HZ / r; val w = hz / 25
+        var i = 0; while (i + 2 * w < x.size && f0.size < 200) { var e = 0.0; for (k in 0 until w) e += x[i + k] * x[i + k]
+            if (e / w > 1.0e6) { var best = 0.0; var lag = 0; for (l in hz / 400..hz / 70) { var c = 0.0; for (k in 0 until w) c += x[i + k] * x[i + k + l]; if (c > best) { best = c; lag = l } }; if (lag > 0 && best > .5 * e) f0 += hz.toDouble() / lag }
+            i += w }
+        var z = 0; for (k in 1 until s.size) if ((s[k] >= 0) != (s[k - 1] >= 0)) z++
+        return (f0.sorted().getOrNull(f0.size / 2)?.roundToInt() ?: 0) to (if (s.isEmpty()) 0 else (z * 1000L / s.size).toInt())
+    }
 }

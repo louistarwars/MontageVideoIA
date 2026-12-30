@@ -12,7 +12,7 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-class FabriqueAndroid(ctx: Context, val voixMoteur: VoiceEngine = VoixAndroid(ctx)) : Fabrique {
+class FabriqueAndroid(ctx: Context, val voixMoteur: VoiceEngine = VoixEmbarquee(ctx)) : Fabrique {
     val salle = Salle(ctx)
 
     override suspend fun planches(p: Projet, instants: List<Pair<Int, Double>>, tuile: Int, colonnes: Int) = salle.avec(p.w, p.h) {
@@ -31,9 +31,16 @@ class FabriqueAndroid(ctx: Context, val voixMoteur: VoiceEngine = VoixAndroid(ct
 
     override suspend fun voix() = voixMoteur.voix()
 
-    override suspend fun dire(texte: String, voix: Voix, sortie: File): Long = withContext(Dispatchers.IO) {
+    override suspend fun jouer(code: String, action: String, args: JsonObject): JsonObject = salle.avec(1000, 1000) {
+        charger(Projet(1000, 1000, listOf(ScenePrete(1, "jeu", "function render(){}", IPS, emptyList(), emptyList())), Identite(), sousTitres = false))
+        executer("jeu", JsonObject(args + mapOf("code" to JsonPrimitive(code), "action" to JsonPrimitive(action))), 40_000L)
+    }
+
+    override suspend fun dire(texte: String, voix: Voix, sortie: File, coupee: Boolean): Long = withContext(Dispatchers.IO) {
         val brut = File(sortie.path + ".brut"); voixMoteur.synthetiser(texte, voix, brut)
-        val s = Dsp.preparerVoix(Dsp.vers48k(Wav.lire(brut))); brut.delete()
+        var s = Dsp.preparerVoix(Timbres.appliquer(voix.timbre, Timbres.hauteur(Dsp.vers48k(Wav.lire(brut)), voix.hauteur))); brut.delete()
+        // Coupée net : on enlève la chute de la phrase, avec un fondu de 6 ms pour éviter le claquement.
+        if (coupee && s.size > HZ / 2) { s = s.copyOf((s.size * .9).toInt()); val f = HZ * 6 / 1000; for (i in 0 until f) s[s.size - 1 - i] = (s[s.size - 1 - i] * i / f).toShort() }
         if (s.size < HZ / 10) throw ErreurRendu("voix muette pour « ${texte.take(40)} »")
         Wav.ecrire(sortie, HZ, s); s.size * 1000L / HZ
     }
@@ -45,7 +52,7 @@ class FabriqueAndroid(ctx: Context, val voixMoteur: VoiceEngine = VoixAndroid(ct
         val ordre = when (moteur) { "A" -> listOf("A"); "B" -> listOf("B"); else -> listOf("A", "B") }
         var derniere: Exception? = null
         for (m in ordre) try {
-            salle.avec(p.w, p.h) { charger(Projet(p.w, p.h, listOf(s), p.identite, p.sousTitres)); if (m == "A") rendreA(s, r, avance) else rendreB(s, r, avance) }
+            salle.avec(p.w, p.h) { charger(Projet(p.w, p.h, listOf(s), p.identite, p.sousTitres, p.jeux)); if (m == "A") rendreA(s, r, avance) else rendreB(s, r, avance) }
             return m
         } catch (e: CancellationException) { throw e } catch (e: Exception) { derniere = e }
         throw derniere!!
@@ -53,7 +60,9 @@ class FabriqueAndroid(ctx: Context, val voixMoteur: VoiceEngine = VoixAndroid(ct
 
     override suspend fun monter(p: Projet, dossier: File, musique: String, sortie: File, avance: (Float) -> Unit): Controle = withContext(Dispatchers.Default) {
         val m = lireObjet(musique)?.takeIf { it.txt("ambiance") in Musique.AMBIANCES }?.let { Musique(it.txt("ambiance")!!, it.ent("tempo") ?: 84, it.ent("graine") ?: 1) }
-        val mix = Mixeur(p.dureeMs, p.phrasesAbsolues().filter { it.wav != null }.map { it.debutMs to { Wav.lire(File(it.wav!!)).mono } }, p.effetsAbsolus(), m)
+        val ou = lireObjet(musique)?.liste("scenes").orEmpty().mapNotNull { (it as? JsonPrimitive)?.intOrNull }.toSet(); var debut = 0L
+        val plages = p.scenes.mapNotNull { s -> val d = debut; debut += s.dureeMs; if (s.numero in ou) d until debut else null }
+        val mix = Mixeur(p.dureeMs, p.phrasesAbsolues().filter { it.wav != null }.map { it.debutMs to { Wav.lire(File(it.wav!!)).mono } }, p.effetsAbsolus(), m, plages = plages)
         val (formatAudio, audio) = aac(p.dureeMs, mix) { avance(it * .6f) }
         ensureActive()
         val r = ScenesRendues(dossier); val tmp = File(sortie.path + ".tmp"); tmp.parentFile?.mkdirs()

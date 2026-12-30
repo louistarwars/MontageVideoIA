@@ -5,11 +5,13 @@ import kotlinx.coroutines.flow.Flow
 
 /** Étapes d'une vidéo, dans l'ordre. L'état est sauvegardé à chaque passage. */
 enum class Etape(val libelle: String) {
-    IDEE("Idée"), SCRIPT("Relecture du script"), SCENES("Scènes à dessiner"), APERCU("Aperçu à corriger"),
+    IDEE("Idée"), TOURNAGE("Tournage"), DERUSHAGE("Dérushage"), MONTAGE("Montage à écrire"), SCRIPT("Relecture du montage"), SCENES("Scènes à dessiner"), APERCU("Aperçu à corriger"),
     RENDU("Rendu final"), FINITION("Finitions"), PRETE("Prête"), A_POSTER("À poster par toi"), ENVOI("Envoi vers YouTube"),
-    PROGRAMMEE("Programmée"), PRIVEE("Privée sur YouTube"), SUSPENDUE("Suspendue"), PUBLIEE("Publiée"), JETEE("Jetée");
+    PROGRAMMEE("Programmée"), PRIVEE("Privée sur YouTube"), SUSPENDUE("Suspendue"), PUBLIEE("Publiée"), JETEE("Jetée"),
+    /** Pilote non retenu : gardé, mais jamais sorti. */
+    GARDEE("Gardée pour mémoire");
 
-    val enFabrication get() = this in listOf(SCRIPT, SCENES, APERCU, RENDU, FINITION)
+    val enFabrication get() = this in listOf(TOURNAGE, DERUSHAGE, MONTAGE, SCRIPT, SCENES, APERCU, RENDU, FINITION)
     val surYoutube get() = this in listOf(PROGRAMMEE, PRIVEE, SUSPENDUE, PUBLIEE)
 }
 
@@ -43,18 +45,47 @@ data class Video(
     val erreur: String? = null,
     val creeLe: Long,
     val majLe: Long,
+    /** La phrase d'enjeu du pitch, et l'image imaginée pour la miniature. */
+    @ColumnInfo(defaultValue = "") val enjeu: String = "",
+    @ColumnInfo(defaultValue = "") val imagePitch: String = "",
+    /** Le format récurrent auquel elle appartient. */
+    @ColumnInfo(defaultValue = "") val formule: String = "",
+    @ColumnInfo(defaultValue = "0") val pilote: Boolean = false,
+    /** Le tournage reprend à cette heure (expérience qui dure). */
+    @ColumnInfo(defaultValue = "0") val attente: Long = 0,
+    /** Rushes gardés au dérushage : [{id, ton, pourquoi}]. */
+    @ColumnInfo(defaultValue = "[]") val moments: String = "[]",
+    /** Tests du montage : essais faits, empreinte du texte qui a réussi. */
+    @ColumnInfo(defaultValue = "0") val essaisTest: Int = 0,
+    @ColumnInfo(defaultValue = "") val testReussi: String = "",
+    @ColumnInfo(defaultValue = "") val consequence: String = "",
+    /** Part du public encore là, de 0 à 1, au fil de la vidéo : [[position, part], …]. */
+    @ColumnInfo(defaultValue = "") val courbe: String = "",
+    /** Extrait nettoyé de la boîte noire, ajouté à la description. */
+    @ColumnInfo(defaultValue = "") val boiteNoire: String = "",
 )
 
 @Entity(primaryKeys = ["videoId", "numero"])
 data class Scene(
     val videoId: String, val numero: Int, val titre: String, val intention: String,
     val code: String = "", val bruitages: String = "[]", val rendue: Boolean = false, val probleme: String? = null,
+    /** Scène jouée et non vécue : annoncée à l'image. */
+    @ColumnInfo(defaultValue = "0") val miseEnScene: Boolean = false,
 )
 
 @Entity(primaryKeys = ["videoId", "scene", "ordre"])
 data class Phrase(
     val videoId: String, val scene: Int, val ordre: Int, val texte: String,
     val wav: String? = null, val dureeMs: Long = 0,
+    /** Vide = elle. Sinon le nom de la copie citée. */
+    @ColumnInfo(defaultValue = "") val qui: String = "",
+    @ColumnInfo(defaultValue = "neutre") val humeur: String = "neutre",
+    /** Silence avant la phrase. */
+    @ColumnInfo(defaultValue = "0") val avantMs: Long = 0,
+    /** Elle s'interrompt : fin coupée net. */
+    @ColumnInfo(defaultValue = "0") val coupee: Boolean = false,
+    /** Rush cité mot pour mot, 0 sinon. */
+    @ColumnInfo(defaultValue = "0") val rush: Long = 0,
 )
 
 @Entity
@@ -74,7 +105,32 @@ data class Commentaire(
     @PrimaryKey val id: String, val filId: String, val videoYt: String, val auteur: String, val texte: String, val publieLe: Long,
     val etat: String = "nouveau", val reponse: String? = null, val reponseId: String? = null, val reponduLe: Long? = null, val note: String? = null,
     val tentatives: Int = 0,
+    /** Identifiant de compte : une voix par personne dans les votes. */
+    @ColumnInfo(defaultValue = "") val auteurId: String = "",
+    val image: String? = null,
 )
+
+/** Tout ce qui se passe au tournage, daté. On ajoute, on ne modifie jamais. */
+@Entity(indices = [Index("videoId")])
+data class Rush(@PrimaryKey(autoGenerate = true) val id: Long = 0, val videoId: String, val ts: Long, val genre: String, val qui: String, val texte: String, /** Partie ou jeu concerné. */ val fil: String = "")
+
+/** Une idée de vidéo et ce qui lui est arrivé, idées jetées comprises. */
+@Entity
+data class Pitch(@PrimaryKey(autoGenerate = true) val id: Long = 0, val lot: String, val titre: String, val image: String, val enjeu: String, val format: String, val formule: String, val message: String, val verdict: String, val ts: Long)
+
+/** La boîte aux lettres. `de` vaut « humain » ou « elle ». */
+@Entity
+data class Lettre(@PrimaryKey(autoGenerate = true) val id: Long = 0, val de: String, val texte: String, val ts: Long, val lueLe: Long? = null, val reponseA: Long? = null, /** nouvelle, lue, ignoree, repondue */ val etat: String = "nouvelle")
+
+/** Une question posée au public, avec ses règles fixées d'avance. */
+@Entity
+data class Question(@PrimaryKey val id: String, val genre: String, val texte: String, val choix: String, val engagement: String, val support: String, val videoId: String?, val heures: Int, val ouverteLe: Long? = null, val fermeLe: Long? = null, val videoYt: String? = null, /** prevue, ouverte, close */ val etat: String = "prevue", val resultat: String = "", val creeLe: Long)
+
+@Entity
+data class Arc(@PrimaryKey val id: String, val titre: String, val enjeu: String, val etat: String, val ouvertLe: Long, val majLe: Long, val fini: Boolean = false)
+
+@Entity
+data class Jeu(@PrimaryKey val id: String, val videoId: String, val nom: String, val regles: String, val code: String, val etat: String, val coups: Int = 0, val ts: Long)
 
 @Entity
 data class Idee(@PrimaryKey(autoGenerate = true) val id: Long = 0, val texte: String, val origine: String, val ts: Long)
@@ -141,6 +197,37 @@ interface Acces {
     @Query("SELECT reponse FROM Commentaire WHERE reponse IS NOT NULL") suspend fun reponses(): List<String>
     @Query("SELECT * FROM Commentaire ORDER BY publieLe DESC LIMIT 300") fun fluxCommentaires(): Flow<List<Commentaire>>
 
+    @Insert suspend fun ajouter(r: Rush): Long
+    @Query("SELECT * FROM Rush WHERE videoId=:v ORDER BY id") suspend fun rushes(v: String): List<Rush>
+    @Query("SELECT * FROM Rush WHERE id=:id") suspend fun rush(id: Long): Rush?
+    @Query("SELECT * FROM Rush WHERE videoId=:v ORDER BY id") fun fluxRushes(v: String): Flow<List<Rush>>
+    @Insert suspend fun ajouter(p: Pitch): Long
+    @Upsert suspend fun mettre(p: Pitch)
+    @Query("SELECT * FROM Pitch WHERE lot=:l ORDER BY id") suspend fun pitchs(l: String): List<Pitch>
+    @Query("SELECT * FROM Pitch ORDER BY id DESC LIMIT :n") suspend fun derniersPitchs(n: Int): List<Pitch>
+    @Query("SELECT * FROM Pitch ORDER BY id DESC LIMIT 60") fun fluxPitchs(): Flow<List<Pitch>>
+    @Insert suspend fun ajouter(l: Lettre): Long
+    @Upsert suspend fun mettre(l: Lettre)
+    @Query("SELECT * FROM Lettre WHERE id=:id") suspend fun lettre(id: Long): Lettre?
+    @Query("SELECT * FROM Lettre WHERE de='humain' AND etat='nouvelle' ORDER BY id") suspend fun lettresNouvelles(): List<Lettre>
+    @Query("SELECT * FROM Lettre ORDER BY id DESC LIMIT :n") suspend fun lettres(n: Int): List<Lettre>
+    @Query("SELECT * FROM Lettre ORDER BY id DESC") fun fluxLettres(): Flow<List<Lettre>>
+    @Upsert suspend fun mettre(q: Question)
+    @Query("SELECT * FROM Question WHERE id=:id") suspend fun question(id: String): Question?
+    @Query("SELECT * FROM Question ORDER BY creeLe DESC") suspend fun questions(): List<Question>
+    @Query("SELECT * FROM Question ORDER BY creeLe DESC") fun fluxQuestions(): Flow<List<Question>>
+    @Upsert suspend fun mettre(a: Arc)
+    @Query("SELECT * FROM Arc WHERE id=:id") suspend fun arc(id: String): Arc?
+    @Query("SELECT * FROM Arc ORDER BY majLe DESC") suspend fun arcs(): List<Arc>
+    @Query("SELECT * FROM Arc ORDER BY majLe DESC") fun fluxArcs(): Flow<List<Arc>>
+    @Upsert suspend fun mettre(j: Jeu)
+    @Query("SELECT * FROM Jeu WHERE id=:id") suspend fun jeu(id: String): Jeu?
+    @Query("SELECT * FROM Jeu WHERE videoId=:v ORDER BY ts") suspend fun jeux(v: String): List<Jeu>
+    @Query("SELECT * FROM Commentaire WHERE videoYt=:v AND publieLe BETWEEN :de AND :a ORDER BY publieLe") suspend fun commentairesDe(v: String, de: Long, a: Long): List<Commentaire>
+    @Query("SELECT * FROM Commentaire WHERE publieLe >= :de ORDER BY publieLe DESC LIMIT :n") suspend fun commentairesDepuis(de: Long, n: Int): List<Commentaire>
+    @Query("SELECT * FROM Pensee WHERE ts BETWEEN :de AND :a ORDER BY id") suspend fun pensees(de: Long, a: Long): List<Pensee>
+    @Query("SELECT * FROM SessionIA WHERE role != 'COPIE' AND role != 'ESSAI' ORDER BY debut DESC LIMIT :n") suspend fun sessionsRecentes(n: Int): List<SessionIA>
+
     @Insert suspend fun ajouter(i: Idee): Long
     @Query("SELECT * FROM Idee ORDER BY id DESC LIMIT :n") suspend fun idees(n: Int): List<Idee>
     @Query("SELECT * FROM Idee ORDER BY id DESC") fun fluxIdees(): Flow<List<Idee>>
@@ -173,8 +260,10 @@ interface Acces {
 
 @Database(
     entities = [Video::class, Scene::class, Phrase::class, Decision::class, Pensee::class, SessionIA::class, Commentaire::class,
-        Idee::class, Mesure::class, Page::class, Post::class, Envoi::class, Compteur::class],
-    version = 1, exportSchema = true,
+        Idee::class, Mesure::class, Page::class, Post::class, Envoi::class, Compteur::class,
+        Rush::class, Pitch::class, Lettre::class, Question::class, Arc::class, Jeu::class],
+    // La mise à jour garde tout ce qu'elle a déjà vécu : on n'ajoute que des tables et des colonnes.
+    version = 2, exportSchema = true, autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 @TypeConverters(Convertisseurs::class)
 abstract class Base : RoomDatabase() { abstract fun acces(): Acces }

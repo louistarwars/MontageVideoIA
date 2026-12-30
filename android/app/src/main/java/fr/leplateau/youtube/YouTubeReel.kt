@@ -156,7 +156,7 @@ class YouTubeReel(
     override suspend fun commentaires(chaineId: String): List<Commentaire> {
         val out = ArrayList<Commentaire>()
         fun un(o: JsonObject, fil: String, video: String) { val s = o.obj("snippet") ?: return; if (s.obj("authorChannelId")?.txt("value") == chaineId) return
-            out += Commentaire(o.txt("id")!!, fil, video, s.txt("authorDisplayName").orEmpty().take(80), s.txt("textOriginal") ?: s.txt("textDisplay").orEmpty(), runCatching { Instant.parse(s.txt("publishedAt")).toEpochMilli() }.getOrDefault(0)) }
+            out += Commentaire(o.txt("id")!!, fil, video, s.txt("authorDisplayName").orEmpty().take(80), s.txt("textOriginal") ?: s.txt("textDisplay").orEmpty(), runCatching { Instant.parse(s.txt("publishedAt")).toEpochMilli() }.getOrDefault(0), auteurId = s.obj("authorChannelId")?.txt("value").orEmpty(), image = s.txt("imageUrl")) }
         lire("commentThreads", 1, "part" to "snippet,replies", "allThreadsRelatedToChannelId" to chaineId, "order" to "time", "maxResults" to 100, "textFormat" to "plainText").objets("items").forEach { f ->
             val s = f.obj("snippet") ?: return@forEach; val fil = f.txt("id")!!; val v = s.txt("videoId").orEmpty(); s.obj("topLevelComment")?.let { un(it, fil, v) }
             // Dans un fil, on ne suit que les réponses adressées à la chaîne : celles qui viennent après une de nos réponses.
@@ -187,9 +187,31 @@ class YouTubeReel(
         return o.liste("rows").mapNotNull { r -> (r as? JsonArray)?.map { (it as JsonPrimitive).content } }.filter { it.size >= 5 }.associate { it[0] to Analyse(it[2].toDoubleOrNull() ?: 0.0, it[3].toDoubleOrNull() ?: 0.0, it[4].toDoubleOrNull()?.toLong() ?: 0) }
     }
 
+    override suspend fun titresRecents(pseudos: List<String>) = pseudos.take(15).mapNotNull { p ->
+        try {
+            val u = lire("channels", 1, "part" to "contentDetails", "forHandle" to p).objets("items").firstOrNull()?.obj("contentDetails")?.obj("relatedPlaylists")?.txt("uploads") ?: return@mapNotNull null
+            lire("playlistItems", 1, "part" to "snippet", "playlistId" to u, "maxResults" to 5).objets("items").mapNotNull { it.obj("snippet")?.txt("title") }.filter { it != "Private video" && it != "Deleted video" }.firstOrNull()
+        } catch (e: ErreurYoutube) { if (e.panne != Panne.INTROUVABLE && e.panne != Panne.REFUS) throw e; null }
+    }
+    override suspend fun commenter(videoId: String, texte: String) = ecrire("POST", "commentThreads", "snippet", buildJsonObject { putJsonObject("snippet") { put("videoId", videoId); putJsonObject("topLevelComment") { putJsonObject("snippet") { put("textOriginal", texte) } } } }).txt("id").orEmpty()
+    override suspend fun image(url: String): ByteArray? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val u = java.net.URL(url); if (u.protocol != "https" || HOTES_IMAGES.none { u.host == it || u.host.endsWith(".$it") }) return@withContext null
+        val c = (u.openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 20_000; instanceFollowRedirects = false }
+        val b = try { if (c.responseCode != 200) return@withContext null; c.inputStream.use { e -> val o = java.io.ByteArrayOutputStream(); val t = ByteArray(16_384); while (o.size() < 8_000_000) { val n = e.read(t); if (n < 0) break; o.write(t, 0, n) }; o.toByteArray() } } finally { c.disconnect() }
+        // Réencodée en petit : rien du fichier d'origine ne passe tel quel.
+        val d = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }; android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, d); if (d.outWidth !in 1..12_000 || d.outHeight !in 1..12_000) return@withContext null
+        val p = android.graphics.BitmapFactory.decodeByteArray(b, 0, b.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = maxOf(1, maxOf(d.outWidth, d.outHeight) / 700) }) ?: return@withContext null
+        java.io.ByteArrayOutputStream().also { p.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+    }
+    override suspend fun retention(id: String, debut: String, fin: String): List<Pair<Double, Double>> {
+        val o = lireObjet(appel("GET", "$analytics/reports${q("ids" to "channel==MINE", "startDate" to debut, "endDate" to fin, "metrics" to "audienceWatchRatio", "dimensions" to "elapsedVideoTimeRatio", "filters" to "video==$id")}", 0).corps) ?: return emptyList()
+        return o.liste("rows").mapNotNull { x -> (x as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.doubleOrNull } }.filter { it.size >= 2 }.map { it[0] to it[1] }
+    }
+
     override suspend fun publierPost(chaineId: String, texte: String) = ecrire("POST", "posts", "id,snippet", buildJsonObject { putJsonObject("snippet") { put("channelId", chaineId); put("textDisplay", texte.take(10_000)) } }, 1).txt("id").orEmpty()
 
     companion object {
+        private val HOTES_IMAGES = listOf("ggpht.com", "googleusercontent.com", "ytimg.com")
         // YouTube refuse les chevrons dans titres et descriptions.
         fun titreSur(s: String) = s.replace('<', '‹').replace('>', '›').replace('\n', ' ').trim().take(100)
         fun texteSur(s: String, max: Int): String { val t = s.replace('<', '‹').replace('>', '›').trim(); var n = t.length; while (t.substring(0, n).toByteArray().size > max) n -= 10; return t.substring(0, n) }

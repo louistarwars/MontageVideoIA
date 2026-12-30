@@ -51,6 +51,10 @@ class FauxYouTube(ctx: Context, private val h: Horloge) : YouTube {
     override suspend fun majChaine(id: String, description: String, motsCles: String) { verifier(); poser("desc", JsonPrimitive(description)) }
     override suspend fun banniere(jpeg: ByteArray) = verifier()
     override suspend fun analyses(debut: String, fin: String) = o.obj("v").orEmpty().keys.associateWith { Analyse(60.0 + abs(it.hashCode() % 60), 35.0 + abs(it.hashCode() % 30), (abs(it.hashCode()) % 9).toLong()) }
+    override suspend fun titresRecents(pseudos: List<String>): List<String> { verifier(); return pseudos.mapIndexed { i, p -> "[Simulation] La dernière vidéo de $p, n° ${i + 1}" } }
+    override suspend fun commenter(videoId: String, texte: String): String { verifier(); return "q-${texte.hashCode()}" }
+    override suspend fun image(url: String): ByteArray? = null
+    override suspend fun retention(id: String, debut: String, fin: String): List<Pair<Double, Double>> { verifier(); return (1..100).map { it / 100.0 to (1.1 - it / 160.0 - (if (it > 35) .12 else .0)) } }
     override suspend fun publierPost(chaineId: String, texte: String): String { verifier(); return "post" }
 
     companion object {

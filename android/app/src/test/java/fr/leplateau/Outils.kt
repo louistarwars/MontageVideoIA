@@ -25,7 +25,12 @@ class FabriqueTest : Fabrique {
     private val px = java.util.Base64.getEncoder().encodeToString(ByteArray(64))
     override suspend fun planches(p: Projet, instants: List<Pair<Int, Double>>, tuile: Int, colonnes: Int) = Planches(listOf(px), emptyList())
     override suspend fun fixe(code: String, w: Int, h: Int, png: Boolean, titre: String, id: Identite, transparent: Boolean) = Fixe(ByteArray(64), px, emptyList())
-    override suspend fun dire(texte: String, voix: Voix, sortie: File): Long { sortie.writeBytes(ByteArray(44)); return 400L + texte.length * 60L }
+    override suspend fun jouer(code: String, action: String, args: kotlinx.serialization.json.JsonObject) = jeu(action, args)
+    /** Petit jeu de test : on retire 1 ou 2, celui qui arrive à zéro gagne. */
+    private fun jeu(action: String, a: kotlinx.serialization.json.JsonObject) = kotlinx.serialization.json.buildJsonObject { fun e(k: String) = a["etat"]?.let { ((it as kotlinx.serialization.json.JsonObject)[k] as? kotlinx.serialization.json.JsonPrimitive)?.content?.toInt() }
+        val n = (if (action == "essai") 7 else e("n") ?: 7) - if (action == "jouer") (a["coup"] as kotlinx.serialization.json.JsonPrimitive).content.toInt() else 0
+        put("etat", kotlinx.serialization.json.buildJsonObject { put("n", kotlinx.serialization.json.JsonPrimitive(n)) }); put("texte", kotlinx.serialization.json.JsonPrimitive("Reste $n")); put("coups", kotlinx.serialization.json.JsonArray((1..minOf(2, n)).map { kotlinx.serialization.json.JsonPrimitive("$it") })); if (n <= 0) put("fin", kotlinx.serialization.json.JsonPrimitive("gagné")) }
+    override suspend fun dire(texte: String, voix: Voix, sortie: File, coupee: Boolean): Long { sortie.writeBytes(ByteArray(44)); return 400L + texte.length * 60L }
     override suspend fun voix() = listOf(VoixDisponible("fr-test", 400, true))
     suspend fun capacites() = kotlinx.serialization.json.JsonObject(emptyMap())
     override suspend fun rendreScene(p: Projet, s: ScenePrete, dossier: File, moteur: String, avance: (Float) -> Unit): String {

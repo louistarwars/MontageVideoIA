@@ -36,4 +36,12 @@ interface YouTube {
     suspend fun banniere(jpeg: ByteArray)
     suspend fun analyses(debut: String, fin: String): Map<String, Analyse>
     suspend fun publierPost(chaineId: String, texte: String): String
+    /** Un titre récent par chaîne, pour le test du clic. */
+    suspend fun titresRecents(pseudos: List<String>): List<String>
+    /** Commentaire de la chaîne sous une de ses vidéos. */
+    suspend fun commenter(videoId: String, texte: String): String
+    /** Image jointe à un commentaire (lien signé, valable quelques heures), réencodée. */
+    suspend fun image(url: String): ByteArray?
+    /** Part du public encore là, au fil de la vidéo : position de 0 à 1 → part. */
+    suspend fun retention(id: String, debut: String, fin: String): List<Pair<Double, Double>>
 }

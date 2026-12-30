@@ -93,7 +93,19 @@ function compiler(code, noms) {
 
 let P = null; // projet chargé
 let toileP, ctx;
-let dessinAvatar = null;
+let dessinAvatar = null, dessinLieu = null, objets = [], jeux = {};
+const sansControle = f => { const g = surveille; surveille = null; try { return f(); } finally { surveille = g; } };
+const signe = s => { let h = 7; for (const c of String(s)) h = h * 31 + c.charCodeAt(0) | 0; return Math.abs(h); };
+/** Bouche d'après la vraie voix : quinze mesures par seconde, de 0 à 9. */
+function bouche(B, t, qui) {
+  const f = B.phrases.find(f => t >= f.debut && t < f.fin && (f.qui || '') === (qui || '')); if (!f) return 0;
+  if (!f.bouche) return .35 + .35 * Math.sin(t * 21) * Math.sin(t * 13.7);
+  const x = (t - f.debut) * 15, i = Math.floor(x), v = k => (+f.bouche[Math.min(k, f.bouche.length - 1)] || 0) / 9; return lerp(v(i), v(i + 1), x - i);
+}
+function jeuDe(B, t, qui, j = {}) {
+  const g = signe(qui || 'elle') % 97, c = (t + g * .37) % 3.7, k = Math.floor((t + g) / 1.9);
+  return { bouche: bouche(B, t, qui), cligne: c < .16 ? 1 - Math.abs(c - .08) / .08 : 0, regard: { x: (hachage(k, g) - .5) * .7, y: (hachage(g, k) - .5) * .4 }, tremble: 0, ...j };
+}
 function outils(W, H, s) {
   const vertical = H > W;
   const B = { W, H, vertical, duree: s.duree || 4, phrases: s.phrases || [], palette: P.palette, police: P.police, titre: s.titre || '',
@@ -102,7 +114,34 @@ function outils(W, H, s) {
     map: (v, a, b, c, d) => lerp(c, d, clamp((v - a) / (b - a))),
     texte: (c, t, x, y, o) => texte(B, c, t, x, y, o),
     phrase: t => { let k = -1; B.phrases.forEach((f, i) => { if (t >= f.debut) k = i; }); return k; },
-    avatar: (c, x, y, taille, t = 0, humeur = 'neutre') => { if (!dessinAvatar) return; c.save(); c.translate(x - taille / 2, y - taille / 2); c.scale(taille / 1000, taille / 1000); try { dessinAvatar(c, t, humeur, B); } finally { c.restore(); } } };
+    avatar: (c, x, y, taille, t = 0, humeur, jeu) => {
+      if (!dessinAvatar) return; const f = B.phrases.find(f => !f.qui && t >= f.debut - .15 && t < f.fin + .5), j = jeuDe(B, t, '', jeu);
+      // Un visage sous les sous-titres : le contrôle le signale.
+      if (surveille && c === ctx && P.sousTitres) { const T = c.getTransform(), Y = T.b * x + T.d * y + T.f, r = taille * Math.hypot(T.b, T.d) * .12, b = H > W ? [.75, .82] : [.86, .97]; if (Y + r > H * b[0] && Y - r < H * b[1]) masque = true; }
+      c.save(); c.translate(x - taille / 2 + j.tremble * Math.sin(t * 71) * taille * .015, y - taille / 2); c.scale(taille / 1000, taille / 1000);
+      try { dessinAvatar(c, t, humeur || (f && f.humeur) || 'neutre', B, j); } finally { c.restore(); } },
+    copie: (c, nom, x, y, taille, t = 0, humeur, jeu) => {
+      const n = Math.max(8, Math.round(taille)), cle = 'c' + n, o = B[cle] || (B[cle] = toile(n, n)), g = o.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, n, n);
+      const f = B.phrases.find(f => f.qui === nom && t >= f.debut - .15 && t < f.fin + .5);
+      if (dessinAvatar) { g.save(); g.scale(n / 1000, n / 1000); try { dessinAvatar(g, t + signe(nom) % 50 / 10, humeur || (f && f.humeur) || 'neutre', B, jeuDe(B, t, nom, jeu)); } finally { g.restore(); } }
+      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .42; g.fillStyle = `hsl(${signe(nom) % 360} 70% 50%)`; g.fillRect(0, 0, n, n);
+      c.drawImage(o, x - taille / 2, y - taille / 2, taille, taille); sansControle(() => { const e = Math.max(34, taille * .12), Y = y + taille * .5 + e * 1.1; c.save(); c.font = police(B, { taille: e, graisse: 700 }); const w = c.measureText(nom).width; c.fillStyle = B.palette.surface; arrondi(c, x - w / 2 - e * .4, Y - e, w + e * .8, e * 1.35, e * .3); c.fill(); c.restore(); texte(B, c, nom, x, Y, { taille: e, graisse: 700, alignement: 'center' }); }); },
+    lieu: (c, t = 0) => sansControle(() => {
+      const e = Math.max(W / 1920, H / 1080); c.save(); c.translate(W / 2 - 960 * e, H / 2 - 540 * e); c.scale(e, e); const L = Object.create(B); L.W = 1920; L.H = 1080;
+      try {
+        if (dessinLieu) { c.save(); dessinLieu(c, t, L); c.restore(); } else { c.fillStyle = B.palette.doux; c.fillRect(0, 0, 1920, 1080); c.fillStyle = B.palette.surface; c.fillRect(0, 780, 1920, 300); }
+        for (const o of objets) { const k = o.taille * 1080; c.save(); c.translate(o.x * 1920 - k / 2, o.y * 1080 - k / 2); c.scale(k / 1000, k / 1000); try { o.f(c, t, L); } catch (x) { throw new Error(`objet « ${o.nom} » : ${x.message}`); } finally { c.restore(); } }
+      } finally { c.restore(); } }),
+    plan: (c, p, f) => { const z = p.zoom || 1; c.save(); c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-(p.x == null ? W / 2 : p.x), -(p.y == null ? H / 2 : p.y)); try { f(); } finally { c.restore(); } },
+    plans: (c, t, l, f) => { let p = l[0] || {}; for (const q of l) if (t >= (q.de || 0)) p = q; B.plan(c, p, () => f(p)); },
+    choc: (t, quand = 0, force = .16) => t < quand ? 1 : 1 + force * Math.exp(-(t - quand) * 7),
+    tremble: (c, t, force, f) => { c.save(); c.translate((bruit(t * 19, 3) - .5) * 2 * force, (bruit(7, t * 23) - .5) * 2 * force); try { f(); } finally { c.restore(); } },
+    bulle: (c, s, x, y, o = {}) => {
+      const taille = o.taille || 46, larg = o.largeur || W * .4; c.save(); c.font = police(B, { ...o, taille, graisse: 700 }); const l = couper(c, s, larg), w = Math.max(...l.map(k => c.measureText(k).width)) + taille * 1.2, h = l.length * taille * 1.18 + taille * .8;
+      const X = clamp(x - w / 2, 12, W - w - 12), Y = y - h - taille * .7; c.fillStyle = o.fond || B.palette.surface; arrondi(c, X, Y, w, h, taille * .5); c.fill(); c.beginPath(); c.moveTo(clamp(x - taille * .4, X + 8, X + w - 40), Y + h - 1); c.lineTo(x, y); c.lineTo(clamp(x + taille * .4, X + 40, X + w - 8), Y + h - 1); c.fill(); c.restore();
+      texte(B, c, l.join('\n'), X + taille * .6, Y + taille * 1.25, { taille, graisse: 700, couleur: o.couleur, police: o.police }); },
+    coups: id => (jeux[id] ? jeux[id].etats.length : 0),
+    jeu: (c, id, n, x, y, taille, t = 0) => { const j = jeux[id]; if (!j) throw new Error('jeu inconnu : ' + id); const e = j.etats[clamp(Math.floor(n), 0, j.etats.length - 1)]; c.save(); c.translate(x - taille / 2, y - taille / 2); c.scale(taille / 1000, taille / 1000); try { j.dessiner(c, t, JSON.parse(JSON.stringify(e)), B); } finally { c.restore(); } } };
   return B;
 }
 // Bibliothèques lourdes : seulement si une scène s'en sert.
@@ -113,6 +152,10 @@ async function charger(o) {
   if (!(window.MathJax && window.MathJax.tex2svg) && /formule/.test(tout)) { await biblio('lib/mathjax.js'); await window.MathJax.startup.promise; }
   trois3.forEach(r => { r.dispose(); r.forceContextLoss(); }); trois3 = [];
   P = o; dessinAvatar = o.avatar ? compiler(o.avatar, ['dessiner']).dessiner : null;
+  try { dessinLieu = o.lieu ? compiler(o.lieu, ['lieu']).lieu : null; } catch (e) { throw new Error('lieu : ' + e.message); }
+  if (o.lieu && !dessinLieu) throw new Error('la fonction lieu(ctx, t, B) est absente');
+  objets = (o.objets || []).map(x => { let f; try { f = compiler(x.code, ['objet']).objet; } catch (e) { throw new Error(`objet « ${x.nom} » : ${e.message}`); } if (!f) throw new Error(`objet « ${x.nom} » : la fonction objet(ctx, t, B) est absente`); return { ...x, f }; });
+  jeux = {}; for (const id in o.jeux || {}) jeux[id] = { etats: o.jeux[id].etats, dessiner: compiler(o.jeux[id].code, ['dessiner']).dessiner };
   document.body.style.zoom = 1;
   if (toileP) toileP.remove();
   toileP = toile(o.W, o.H); document.body.appendChild(toileP); ctx = toileP.getContext('2d', { alpha: false });
@@ -139,6 +182,7 @@ function sousTitre(s, t) {
   blocs.forEach((b, i) => { if (b.length < 2) return; const l = b.join(' '); for (let w = ctx.measureText(l).width * .52; w < larg; w += 24) { const c = couper(ctx, l, w); if (c.length === 2) { blocs[i] = c; break; } } });
   const poids = blocs.map(b => b.join(' ').length), tot = poids.reduce((a, b) => a + b, 0); let k = 0, c = 0; const av = (t - f.debut) / Math.max(.01, f.fin - f.debut) * tot;
   while (k < blocs.length - 1 && av >= c + poids[k]) { c += poids[k]; k++; }
+  if (f.qui) { const e = taille * .62, y = (v ? H * .80 : H * .945) - (Math.max(1, blocs[k].length) - 1) * taille * 1.25 - taille * 1.12; ctx.save(); ctx.font = `800 ${e}px "Atkinson Hyperlegible", sans-serif`; const w = ctx.measureText(f.qui).width; ctx.fillStyle = `hsl(${signe(f.qui) % 360} 75% 78%)`; arrondi(ctx, W / 2 - w / 2 - 16, y - e, w + 32, e * 1.3, 10); ctx.fill(); ctx.fillStyle = '#14101f'; ctx.fillText(f.qui, W / 2, y - e * .05); ctx.restore(); }
   const b = blocs[k], inter = taille * 1.25, bas = v ? H * .80 : H * .945;
   b.forEach((l, i) => { const y = bas - (b.length - 1 - i) * inter, w = ctx.measureText(l).width; ctx.fillStyle = 'rgba(12,10,20,.82)'; arrondi(ctx, W / 2 - w / 2 - 22, y - taille * .92, w + 44, inter + 1, 12); ctx.fill(); });
   ctx.fillStyle = '#fff'; b.forEach((l, i) => ctx.fillText(l, W / 2, bas - (b.length - 1 - i) * inter));
@@ -152,10 +196,11 @@ function dessiner(s, t) {
   let n = 0; while (n++ < 60) ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none'; ctx.shadowColor = 'transparent';
   if (P.sousTitres) { surveille = null; sousTitre(s, t); }
+  if (s.miseEnScene) { surveille = null; const e = Math.min(P.W, P.H) * .03; ctx.save(); ctx.font = `700 ${e}px "Atkinson Hyperlegible", sans-serif`; const w = ctx.measureText('mise en scène').width, y = P.H > P.W ? 120 : 28; ctx.fillStyle = 'rgba(12,10,20,.82)'; arrondi(ctx, 28, y, w + e * 1.2, e * 1.7, 8); ctx.fill(); ctx.fillStyle = '#fff'; ctx.fillText('mise en scène', 28 + e * .6, y + e * 1.2); ctx.restore(); }
 }
 
 /* ---------- Contrôle automatique des textes ---------- */
-let surveille = null;
+let surveille = null, masque = false;
 for (const nom of ['fillText', 'strokeText']) {
   const vrai = CanvasRenderingContext2D.prototype[nom];
   CanvasRenderingContext2D.prototype[nom] = function (s, x, y, max) {
@@ -172,8 +217,9 @@ for (const nom of ['fillText', 'strokeText']) {
 const mini = toile(48, 27), cm = mini.getContext('2d', { willReadFrequently: true });
 function empreinte() { cm.drawImage(toileP, 0, 0, 48, 27); return cm.getImageData(0, 0, 48, 27).data; }
 function controler(s, t) {
-  const W = P.W, H = P.H, pb = [], boites = surveille = []; dessiner(s, t); surveille = null;
+  const W = P.W, H = P.H, pb = [], boites = surveille = []; masque = false; dessiner(s, t); surveille = null;
   const min = Math.min(W, H) * .026, d = `scène ${s.numero} à ${t.toFixed(1)} s`;
+  if (masque) pb.push(`${d} : ton visage est caché par les sous-titres`);
   for (const b of boites) {
     if (b.x0 < 4 || b.x1 > W - 4 || b.y0 < 2 || b.y1 > H - 2) pb.push(`${d} : texte coupé par le bord « ${b.s} »`);
     else if (P.sousTitres && b.y1 > H * (H > W ? .73 : .86) && b.y0 < H * (H > W ? .83 : 1)) pb.push(`${d} : « ${b.s} » est dans la zone des sous-titres`);
@@ -191,8 +237,25 @@ function controler(s, t) {
 const base64 = o => new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = ko; r.readAsDataURL(o); });
 
 /* ---------- Commandes appelées par l'app ---------- */
+const copier = o => JSON.parse(JSON.stringify(o));
 const commandes = {
   charger,
+  /** Petits jeux du tournage : mêmes murs que les scènes. actions : essai, voir, jouer. */
+  async jeu({ code, action, etat, coup, graine = 1 }) {
+    const j = compiler(code, ['nouveau', 'coups', 'jouer', 'fin', 'decrire', 'dessiner']); for (const n of ['nouveau', 'coups', 'jouer', 'fin', 'dessiner']) if (!j[n]) throw new Error(`la fonction ${n} est absente`);
+    const propre = e => { if (!e || typeof e !== 'object' || Array.isArray(e)) throw new Error("l'état doit être un objet simple"); const s = JSON.stringify(e); if (s.length > 3500) throw new Error("l'état du jeu est trop gros (3500 caractères au plus)"); return JSON.parse(s); };
+    const permis = e => { const c = j.coups(copier(e)); if (!Array.isArray(c)) throw new Error('coups(etat) doit rendre une liste'); return [...new Set(c.map(String))]; };
+    const fini = e => { const f = j.fin(copier(e)); return f == null || f === false ? null : String(f); };
+    let bilan = '';
+    if (action === 'essai') {
+      const fins = [];
+      for (let g = 0; g < 4; g++) { const h = alea(graine + g * 101); let e = propre(j.nouveau(h)), n = 0, f = null; while (n < 150 && (f = fini(e)) == null) { const c = permis(e); if (!c.length) throw new Error(`plus aucun coup possible après ${n} coups, et la partie n'est pas finie`); e = propre(j.jouer(copier(e), c[Math.floor(h() * c.length)], h)); n++; if (n % 10 === 0) await souffler(); } fins.push(f == null ? `pas finie en ${n} coups` : `${n} coups, ${f}`); }
+      bilan = fins.join(' ; '); etat = j.nouveau(alea(graine));
+    } else if (action === 'jouer') { if (!permis(etat).includes(coup)) throw new Error('coup interdit'); etat = j.jouer(copier(etat), coup, alea(graine)); }
+    etat = propre(etat); const f = fini(etat), r = { etat, coups: f == null ? permis(etat) : [], texte: j.decrire ? String(j.decrire(copier(etat))) : JSON.stringify(etat), bilan }; if (f != null) r.fin = f;
+    if (action === 'essai') { const c = toile(1000, 1000), x = c.getContext('2d'); x.fillStyle = P.palette.fond; x.fillRect(0, 0, 1000, 1000); j.dessiner(x, 1, copier(etat), outils(1000, 1000, {})); const m = toile(480, 480); m.getContext('2d').drawImage(c, 0, 0, 480, 480); r.image = m.toDataURL('image/jpeg', .85).split(',')[1]; }
+    return r;
+  },
   /** Planches d'images : instants = [[numéroScène, t], …]. */
   async images({ instants, colonnes = 3, tuile = 480, parPlanche = 12 }) {
     const problemes = [], h = Math.round(tuile * P.H / P.W), planches = []; const vues = {};

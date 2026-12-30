@@ -41,9 +41,21 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **WebView isolée** : politique de sécurité stricte, toute requête hors des fichiers de l'app est refusée, fonctions sensibles masquées, une page neuve à chaque usage.
 - **Bibliothèques lourdes chargées à la demande** (three.js, MathJax) : l'ouverture est plus rapide pour la plupart des scènes.
 - **Affichage relancé une fois s'il meurt** : Android peut tuer le processus de la WebView faute de mémoire. La scène repart alors dans une page neuve. Vérifié en tuant le processus en plein rendu.
-- **Voix : synthèse vocale d'Android**, derrière l'interface `VoiceEngine`. Gratuite et hors ligne. On pourra brancher un autre moteur sans toucher au reste.
+- **Voix embarquée** (2.0) : trois voix françaises libres (Piper SIWIS et UPMC, via sherpa-onnx), sans réseau, puis hauteur, vitesse et sept timbres. La synthèse d'Android ne sert plus que de secours en démo. Intelligibilité mesurée par reconnaissance vocale sur les 21 combinaisons : 4 à 13 % de mots mal reconnus, 22 % pour « pierre » en « metal », comme la voix nue à quelques points près. Mesuré sur une seule réplique.
+- **Elle choisit sa voix sans l'entendre** : au moins six essais, avec des mesures (hauteur, clarté, variation). L'humain peut les écouter.
 - **Musique composée par l'app**, pour n'avoir aucun droit à gérer.
 - **Transitions en coupe franche entre scènes** : elles permettent d'assembler sans réencoder. Une scène peut animer son entrée et sa sortie.
+
+## Refonte 2.0
+
+- **Rien ne démarre sans un geste** : la renaissance attend « Lancer sa renaissance ». Ensuite tout s'enchaîne jusqu'aux trois pilotes, privés, puis attend l'avis de l'humain.
+- **Anciennes vidéos** : c'est elle qui décide, à la renaissance, lesquelles passer en privé. Rien n'est supprimé.
+- **Une copie est une session sans aucun outil**, qui ne reçoit que sa fiche et ce qui s'est dit devant elle. L'arbitre (ordre, votes, éliminations) est du code.
+- **Citations vérifiées par le code** : une réplique de copie doit exister dans les rushes. On peut couper, jamais reformuler ni attribuer à une autre.
+- **Test à l'aveugle** : cinq répliques à elle mêlées à cinq répliques génériques, un lecteur neuf doit toutes les retrouver. Trois échecs et le script est jeté.
+- **Mesure des copies** : une vraie partie à quatre copies, deux tours et un vote a pris 12 sessions Haiku, 35 secondes, 27 275 jetons lus et 4 940 écrits. La part de forfait n'est pas lisible depuis la machine de développement, partagée avec d'autres usages. L'app la mesure donc sur le téléphone après chaque partie et règle le plafond (12 à 40 prises de parole) pour qu'une partie reste sous un dixième de la fenêtre de cinq heures. Si l'humain utilise Claude au même moment, la mesure est surestimée : le plafond devient plus prudent.
+- **Dix chaînes du test du clic** : poignées vérifiées une à une le 30 décembre 2026. Une chaîne disparue est ignorée.
+- **Pas de million dans son prompt** : le nouveau document le remplace par une quête qu'elle choisit.
 
 ## YouTube
 

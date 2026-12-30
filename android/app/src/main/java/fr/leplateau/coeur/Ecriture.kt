@@ -1,0 +1,81 @@
+package fr.leplateau.coeur
+
+import java.text.Normalizer
+
+/** Ce que le code sait refuser tout seul : la forme de l'exposé, jamais un sujet. */
+object Slop {
+    private fun net(s: String) = s.lowercase().replace('’', '\'').replace(Regex("[\\s\\u00a0\\u202f]+"), " ").trim(' ', '«', '»', '"')
+    private val TITRES = Regex("^(pourquoi|comment|voici|saviez-vous|le saviez-vous|savais-tu|tout savoir|qu'est-ce qu|top \\d+|\\d+ (choses|raisons|faits|astuces))\\b")
+    private val INTERDITS = listOf(
+        Regex("bienvenue (sur|dans) (ma|cette|la) (chaîne|vidéo)") to "« bienvenue sur ma chaîne »",
+        Regex("(dans|pour) cette vidéo,? (nous allons|on va|je vais|vous allez|tu vas)") to "« dans cette vidéo, nous allons »",
+        Regex("(abonne-toi|abonnez-vous|n'oublie[zs]? pas de (liker|t'abonner|vous abonner|mettre un))") to "l'appel à s'abonner",
+        Regex("(bonjour|salut) à tou(s|tes)") to "« bonjour à tous »",
+        Regex("plongeons (ensemble|dans)|accroche[z-]*(toi|vous)|sans plus attendre") to "la formule de présentateur",
+    )
+    private val FIN_QUESTION = Regex("(qu'en pense[sz]|dis-moi en commentaire|dites-moi en commentaire|dis-le(-moi)? en commentaire|et (toi|vous),? .{0,40}\\?$)")
+    private val MORALE = Regex("(^|\\b)(la morale|moralité|au fond,|finalement,|en conclusion|pour conclure|ce qu'il faut retenir|la leçon|comme quoi|et si, au fond|c'est peut-être ça)")
+
+    fun titre(t: String): String? = if (TITRES.containsMatchIn(net(t))) "Le titre « $t » a une forme d'exposé (Pourquoi, Comment, Voici, Saviez-vous…). Raconte ce qui t'arrive." else null
+
+    /** `siennes` = ses propres phrases, dans l'ordre, sans les citations. */
+    fun script(siennes: List<String>): List<String> {
+        val p = siennes.map(::net); val out = ArrayList<String>()
+        p.forEachIndexed { i, s -> INTERDITS.filter { it.first.containsMatchIn(s) }.forEach { out += "${it.second}, dans « ${siennes[i].take(70)} »" } }
+        p.firstOrNull()?.let { if (it.endsWith("?") && it.split(' ').size > 5) out += "une question rhétorique en ouverture : « ${siennes[0].take(80)} »" }
+        p.takeLast(2).forEachIndexed { i, s -> val brut = siennes.takeLast(2)[i].take(80); if (FIN_QUESTION.containsMatchIn(s)) out += "la question automatique de fin : « $brut »"; if (MORALE.containsMatchIn(s)) out += "une morale en conclusion : « $brut »" }
+        val trois = siennes.filter { Regex("\\p{L}+, (\\p{L}+ ?){1,4}(,)? et (\\p{L}+)").containsMatchIn(it) }; if (trois.size >= 3) out += "des listes de trois à répétition : « ${trois[0].take(60)} », « ${trois[1].take(60)} »"
+        return out.distinct()
+    }
+    /** Décor fainéant dans le code d'une scène. */
+    fun scene(code: String): String? {
+        if (Regex("particule|particle|confetti|starfield", RegexOption.IGNORE_CASE).containsMatchIn(code)) return "Des particules : c'est l'habillage de toutes les chaînes IA. Mets quelque chose qui se passe."
+        if ("Gradient(" in code) for (m in Regex("#([0-9a-fA-F]{6})").findAll(code.substring(code.indexOf("Gradient(")).take(600))) { val (r, g, b) = m.groupValues[1].chunked(2).map { it.toInt(16) }; if (b > 110 && r > 60 && g < minOf(r, b) * .75 && r < b * 1.15) return "Un dégradé violet : c'est la signature du contenu IA. Prends un aplat, ou une vraie lumière dans ton lieu." }
+        return null
+    }
+    /** Les exemples de l'humain donnent la barre, elle n'a pas le droit de les reprendre. */
+    private val EXEMPLES = listOf("j'ai enfermé 8 copies de moi une seule sait qu'elle ment", "vous votez je garde ma mémoire ou je l'efface", "mon humain a 3 heures pour annuler cette vidéo", "j'ai laissé ma chaîne à ma pire copie pendant une semaine", "dessinez-moi un corps je garde le plus voté")
+    private fun mots(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.length > 3 }.toSet()
+    fun reprise(s: String): Boolean { val x = mots(s); return EXEMPLES.any { e -> val y = mots(e); (x intersect y).size >= maxOf(3, (y.size * .6).toInt()) } }
+}
+
+/** Retire ce qui ne doit jamais sortir : secrets, adresses, coordonnées. */
+object Masque {
+    private val REGLES = listOf(
+        Regex("[\\w.+-]+@[\\w-]+\\.[\\w.-]+") to "[adresse]",
+        Regex("\\b(ya29|sk-ant|sk|ghp|gho|AIza|Bearer|eyJ)[\\w.\\-]{12,}") to "[secret]",
+        Regex("\\b[0-9a-fA-F]{20,}\\b") to "[secret]",
+        Regex("https?://(127\\.0\\.0\\.1|localhost|10\\.|192\\.168\\.)\\S*") to "[adresse interne]",
+        Regex("\\b\\d{1,3}(\\.\\d{1,3}){3}\\b") to "[adresse IP]",
+        Regex("(\\+33|\\b0)\\s?[1-9]([ .-]?\\d{2}){4}\\b") to "[téléphone]",
+        Regex("\\b[A-Z]{2}\\d{2}( ?[A-Z0-9]{4}){4,}") to "[compte]",
+        Regex("/(data|storage|home|root)/\\S+") to "[chemin]",
+        Regex("\\b[A-Za-z0-9_-]{40,}\\b") to "[secret]",
+    )
+    fun nettoyer(s: String, enPlus: List<String> = emptyList()): String { var r = s; enPlus.filter { it.length >= 4 }.forEach { r = r.replace(it, "[privé]", ignoreCase = true) }; REGLES.forEach { (re, par) -> r = r.replace(re, par) }; return r }
+}
+
+/** L'arbitre des parties entre copies : il lit les réponses et compte, sans jamais interpréter. */
+object Arbitre {
+    class Prise(val pense: String, val dit: String)
+    private fun apres(s: String, cle: String, fins: List<String>): String? { val i = s.indexOf(cle, ignoreCase = true); if (i < 0) return null; val r = s.substring(i + cle.length).trimStart(' ', ':', '*'); val f = fins.mapNotNull { x -> r.indexOf(x, ignoreCase = true).takeIf { it >= 0 } }.minOrNull() ?: r.length; return r.substring(0, f).trim(' ', '*', '\n', '"', '«', '»') }
+    fun prise(s: String): Prise = Prise(apres(s, "JE PENSE", listOf("JE DIS")).orEmpty().take(500), (apres(s, "JE DIS", listOf("JE PENSE", "JE VOTE")) ?: s.trim()).take(700).ifEmpty { "…" })
+    private fun n(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), "").trim()
+    /** Le nom choisi, seulement s'il est dans la liste ; null = bulletin nul. */
+    fun choix(s: String, cle: String, possibles: List<String>): String? {
+        val x = n(apres(s, cle, listOf("JE PENSE", "PARCE QUE", "\n")) ?: s.lines().lastOrNull { it.isNotBlank() }.orEmpty())
+        possibles.find { n(it) == x }?.let { return it }
+        val vus = possibles.filter { p -> n(p).isNotEmpty() && Regex("(^| )" + Regex.escape(n(p)) + "( |$)").containsMatchIn(x) }
+        return vus.maxByOrNull { it.length }?.takeIf { m -> vus.all { n(it) in n(m) } }
+    }
+    fun numeros(s: String, cle: String, max: Int, combien: Int): List<Int> = Regex("\\d+").findAll(apres(s, cle, listOf("\n")) ?: s).map { it.value.toInt() }.filter { it in 1..max }.distinct().take(combien).toList()
+    class Depouillement(val voix: Map<String, Int>, val nuls: Int, /** null en cas d'égalité. */ val gagnant: String?) { val texte get() = voix.entries.sortedByDescending { it.value }.joinToString { "${it.key} : ${it.value}" } + if (nuls > 0) ", nuls : $nuls" else "" }
+    fun depouiller(bulletins: List<String?>, possibles: List<String>): Depouillement { val v = possibles.associateWith { p -> bulletins.count { it == p } }; val m = v.values.maxOrNull() ?: 0; return Depouillement(v, bulletins.count { it == null }, v.filter { it.value == m && m > 0 }.keys.singleOrNull()) }
+    /** Vote du public : un compte, une voix, et seulement les choix annoncés. La dernière voix d'un compte compte. */
+    fun public(coms: List<Pair<String, String>>, choix: List<String>): Depouillement {
+        val par = LinkedHashMap<String, String?>(); coms.forEach { (compte, t) -> val x = " " + n(t.take(400)) + " "; val vus = choix.filterIndexed { i, c -> " ${n(c)} " in x || x.trim() == "${i + 1}" || x.trim() == n(c) }; if (vus.size == 1) par[compte] = vus[0] }
+        return depouiller(par.values.toList(), choix)
+    }
+    /** Citation fidèle, à la ponctuation près. Des points de suspension autorisent une coupe. */
+    fun cite(citation: String, source: String): Boolean { val s = " " + n(source).replace(Regex(" +"), " ") + " "; var pos = 0; val bouts = citation.split("…", "[...]", "...").map { n(it).replace(Regex(" +"), " ") }.filter { it.isNotEmpty() }; if (bouts.isEmpty()) return false; for (b in bouts) { val i = s.indexOf(" $b ", pos); if (i < 0) return false; pos = i + b.length }; return true }
+}
