@@ -239,7 +239,8 @@ class Outillage(
             "- « ${v.titre} » (${v.format}, ${v.dureeMs / 1000} s, sortie ${v.publieeLe?.let { Temps.jour(it) } ?: "?"}) : ${f.vues} vues" + (avant?.let { " (+${f.vues - it.vues} depuis ${it.jour})" } ?: "") + ", ${f.jaimes} j'aime, ${f.commentaires} commentaires" + (if (f.retention > 0) ", regardée à ${f.retention.toInt()} % en moyenne (${f.dureeMoyenneS.toInt()} s), ${f.abonnes} abonnés gagnés" else "") }
         val n = reglages.v.abonnes; val million = if (n >= 0) "Abonnés : $n. Il en manque ${maxOf(0, MILLION - n)} pour le million." else "Abonnés : pas encore de relevé. Objectif : un million."
         val quand = reglages.v.derniereStats.takeIf { it > 0 }?.let { "\nRelevé fait ${Temps.court(it)}." }.orEmpty()
-        val forfait = reglages.v.utilisation.takeIf { it >= 0 }?.let { "\nForfait partagé avec ton humain : ${(it * 100).toInt()} % déjà utilisés au dernier relevé." }.orEmpty()
+        // Choix de l'humain : sous 99 %, on ne lui en parle pas, pour qu'elle ne se retienne pas de travailler. Un relevé périmé ne compte pas.
+        val forfait = if (reglages.v.utilisation >= .99 && t < reglages.v.utilisationFin) "\nTon forfait est presque épuisé jusqu'à ${Temps.court(reglages.v.utilisationFin)} : ne lance rien de long d'ici là." else ""
         return million + quand + forfait + "\n" + if (l.isEmpty()) "Pas encore de chiffres : aucune vidéo publiée." else l.joinToString("\n")
     }
     suspend fun carnet(parPage: Int): String {

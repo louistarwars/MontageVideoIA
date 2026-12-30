@@ -95,6 +95,10 @@ class RegieTest {
         assertEquals("rien", base.decision(Temps.jour(horloge.t))!!.choix); assertTrue("elle a dit non : pas de fabrication", demandes.none { it.startsWith("RELECTURE") })
         repeat(3) { s.regie.battement(sansAttendre = true) }; assertEquals("sans plafond", 4, demandes.count { it.startsWith("DECISION") }); s.reglages.changer { it.copy(sansLimite = false) }; s.regie.battement(sansAttendre = true); assertEquals("plafond remis", 4, demandes.count { it.startsWith("DECISION") }) } }
 
+    @Test fun `forfait tu sous 99 pour cent`() = banc { fun regle(u: Double, fin: Long) { s.reglages.changer { it.copy(utilisation = u, utilisationFin = fin) } }
+        val plusTard = horloge.t + 3_600_000
+        regle(.98, plusTard); assertFalse("forfait" in s.outillage.stats()); regle(.99, plusTard); assertTrue("forfait" in s.outillage.stats()); regle(1.0, horloge.t - 1); assertFalse("relevé périmé", "forfait" in s.outillage.stats()) }
+
     @Test fun `plusieurs decisions, une seule sortie`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; for (i in listOf("a", "b")) base.mettre(prete(i).copy(etape = Etape.PRETE))
         suspend fun publier(n: String, v: String) = try { s.sessions.appeler(SessionActive(n, Role.DECISION, null, "sonnet", 5, "", ""), "noter_decision_du_jour", args("choix" to "publier", "raison" to "oui", "video_id" to v)); "" } catch (e: RefusOutil) { e.message!! }
         assertEquals("", publier("s-1", "a")); assertTrue(publier("s-1", "b").contains("déjà notée")); assertTrue(publier("s-2", "b").contains("Une sortie par jour")); base.mettre(base.video("a")!!.copy(etape = Etape.PUBLIEE, publieeLe = horloge.t)); assertTrue(publier("s-3", "b").contains("sortie aujourd'hui"))

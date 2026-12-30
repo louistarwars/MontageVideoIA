@@ -101,7 +101,7 @@ class Sessions(
             is Evenement.Pensee -> dire(s, "pensee", e.texte)
             is Evenement.Action -> dire(s, "action", Phrases.action(e.outil, e.arguments))
             is Evenement.Limite -> {
-                if (e.utilisation != null) reglages.changer { it.copy(utilisation = e.utilisation, limiteType = e.type ?: it.limiteType) }
+                if (e.utilisation != null) reglages.changer { it.copy(utilisation = e.utilisation, utilisationFin = (e.resetEpoch ?: 0) * 1000, limiteType = e.type ?: it.limiteType) }
                 if (e.atteinte) { val f = s.limite; s.limite = Evenement.Limite(true, e.depense || f?.depense == true, e.resetEpoch ?: f?.resetEpoch, e.type ?: f?.type, e.utilisation)
                     // Un usage payant s'annonce : on coupe tout de suite, sans attendre la fin.
                     if (e.depense) s.issue.complete(Issue(Motif.DEPENSE)) }
