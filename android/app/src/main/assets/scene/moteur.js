@@ -136,6 +136,7 @@ function plateau(B, c, t, o) {
       const dj = reg ? { regard: reg } : {}; if (p.nom) B.copie(c, p.nom, p.x, p.y - saut, p.r, t, h, dj, { sansNom: true }); else B.avatar(c, p.x, p.y - saut, p.r, t, h, dj);
       sansControle(() => { const e = gros ? 24 : v ? 34 : 34, Y = p.y + p.r * .5 + e * .9;
         if (p.nom && !(gros && v)) { const sc = o.scores || (q && (vu ? q.apres : q.avant)) || null, pts = sc && Object.keys(sc).find(m => memeNom(m, p.nom)); etiquette(B, c, p.nom + (pts ? '  ' + sc[pts] : ''), p.x, Y, e, bon ? pal.accent : undefined, bon ? contraste(pal.accent) : undefined); }
+        else if (!p.nom && P.nom && !(gros && v)) etiquette(B, c, P.nom, p.x, v ? p.y - p.r * .5 + 72 : Y, e);
         // Sa réponse s'affiche au-dessus de lui dès qu'il l'a dite.
         if (q && p.nom && !(gros && actif)) { const j = idx[i], r = (q.reponses || {})[Object.keys(q.reponses || {}).find(m => memeNom(m, p.nom))]; if (r && j >= 0 && t >= ph[j].debut + .5) { const a = ease.depasse(clamp((t - ph[j].debut - .5) / .3)); c.save(); c.translate(p.x, p.y - p.r * .5 - 8); c.scale(a, a); const l = couperCourt(B, c, r, v ? 300 : 340, 40); c.globalAlpha = vu && !bon ? .45 : 1; etiquette(B, c, l, 0, 0, 40, bon ? pal.accent : pal.texte, bon ? contraste(pal.accent) : pal.fond); c.restore(); } } });
     }

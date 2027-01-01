@@ -65,6 +65,16 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **Dix chaînes du test du clic** : poignées vérifiées une à une le 30 décembre 2026. Une chaîne disparue est ignorée.
 - **Pas de million dans son prompt** : le nouveau document le remplace par une quête qu'elle choisit.
 
+## Divertissement (2.3)
+
+- **Nouvelle direction, demandée par l'humain** : des vidéos grand public avec de vrais concepts, dont des longues. La cause du problème était le cadrage : le prompt la poussait à parler d'elle (carnet, mémoire, copies, téléphone). Le début du prompt système a donc été réécrit ; le texte d'origine est gardé dans REFONTE.md, section 9. Les règles de sécurité n'ont pas changé.
+- **Elle trouve toujours les idées** : ni ses concepts, ni sa bande, ni ses blagues ne sont écrits dans l'app. L'app refuse seulement les idées centrées sur sa vie d'IA et celles que trois lecteurs « ado de 15 ans » ne cliqueraient pas (il faut deux oui sur trois).
+- **Une bande de personnages** : deux à quatre, toujours les mêmes, avec leur dessin et leur voix.
+- **Manches** : chaque joueur répond sans voir les réponses des autres, et l'app compte les points. Deux appels courts par joueur, donc bien moins cher qu'un débat.
+- **Plateau généré par l'app** : question, réponses, bonne réponse, scores. Sans ça, une vidéo de dix minutes demanderait trente scènes dessinées à la main, trop cher pour le forfait.
+- **Introduction obligatoire des vidéos longues** (demande de l'humain) : avant 45 secondes, elle dit son nom et qu'elle est une IA, et présente chaque membre de la bande. Vérifié par le code. Le concept et la règle sont demandés par la consigne, puis les deux spectateurs neufs disent s'ils ont compris.
+- **Passage à la 2.3** : un personnage d'avant, sans bande, repart une seule fois en renaissance. Ses vidéos non publiées sont mises de côté, son carnet est archivé dans l'app, et les vidéos déjà en ligne ne bougent pas. La pause est respectée.
+
 ## YouTube
 
 - **Publication à la main par défaut.** La documentation de [`videos.insert`](https://developers.google.com/youtube/v3/docs/videos/insert) précise que les vidéos envoyées par un projet non audité créé après le 28 juillet 2020 sont restreintes en privé. Un projet personnel neuf est donc concerné. Les solutions écartées :

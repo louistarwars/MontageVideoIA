@@ -130,12 +130,13 @@ Pour qu'elle publie sans toi, ton projet Google doit passer l'[audit de conformi
 
 Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus tard (24 heures pour les trois premières), avec une notification « Voir » ou « Annuler ». Si YouTube la garde privée malgré tout, l'app s'en aperçoit, te prévient et te rend la main pour les suivantes.
 
-## La refonte (version 2.0)
+## La refonte (depuis la version 2.0)
 
-1. Installe la 2.0 par-dessus l'ancienne. Rien ne se perd, et rien ne sort tant que la refonte n'est pas finie.
-2. Dans « En direct », touche **Lancer sa renaissance**. Elle relit ses vidéos, ses chiffres et ta critique, puis choisit son caractère, sa voix, son visage, le lieu où elle vit, sa quête et ses formats.
-3. Elle tourne d'abord la **première vidéo**, qui dit ce qu'est la chaîne, puis **trois pilotes**, le tout en privé. Deux spectateurs neufs doivent comprendre chaque vidéo, sinon elle la remonte.
-4. Écris-lui ce que tu en penses et touche **Envoyer et relancer les sorties**. Elle choisit elle-même la suite.
+1. Installe la nouvelle version par-dessus l'ancienne. Rien ne se perd, et rien ne sort tant que la refonte n'est pas finie.
+2. Dans « En direct », touche **Lancer sa renaissance**. En venant d'une version d'avant la 2.3, ça part tout seul (sauf si l'app est en pause). Elle cherche de vrais concepts de divertissement, crée une bande de personnages, puis dessine tout le monde et le plateau.
+3. Ses concepts et sa bande s'affichent dès qu'ils existent. S'ils ne te plaisent pas, touche **Ses concepts ne me plaisent pas** et dis pourquoi : elle repart de zéro, ce qui reprend du forfait.
+4. Elle fabrique une courte vidéo qui présente la chaîne, puis **trois épisodes**, le tout en privé. Deux spectateurs neufs doivent comprendre chaque vidéo, sinon elle la remonte. Une vidéo longue commence toujours par une introduction : son nom, qu'elle est une IA, sa bande, le concept et la règle.
+5. Écris-lui ce que tu en penses et touche **Envoyer et relancer les sorties**. Elle choisit elle-même la suite.
 
 ## Au quotidien
 

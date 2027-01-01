@@ -27,7 +27,7 @@ class Projet(val w: Int, val h: Int, val scenes: List<ScenePrete>, val identite:
     }
     fun effetsAbsolus(): List<Pair<Long, String>> { var im = 0L; return scenes.flatMap { s -> val o = im * 1000 / IPS; im += s.images; s.bruitages.map { it.first + o to it.second } } }
     fun json(): JsonObject = buildJsonObject {
-        put("W", w); put("H", h); put("sousTitres", sousTitres)
+        put("W", w); put("H", h); put("sousTitres", sousTitres); put("nom", identite.nom)
         putJsonObject("palette") { identite.palette.let { put("fond", it.fond); put("surface", it.surface); put("texte", it.texte); put("accent", it.accent); put("accent2", it.accent2); put("doux", it.doux) } }
         putJsonObject("police") { put("titre", identite.policeTitre); put("texte", identite.policeTexte) }
         if (identite.codeAvatar.isNotBlank()) put("avatar", identite.codeAvatar)
