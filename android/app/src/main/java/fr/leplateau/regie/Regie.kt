@@ -114,7 +114,9 @@ class Regie(
         // Bloquée, ou expérience qui dure : elle est libre de penser à autre chose.
         val coincee = v != null && (v.echecs >= 3 && v.prochainEssai > t || v.attente > t)
         if (v != null && !coincee && (v.etape == Etape.IDEE || v.etape.enFabrication)) return false
-        return base.nombreDecisions(jour) < r.decisionsMax && (v != null && !coincee || t - d.ts >= H(3))
+        // Après une sortie, elle peut enchaîner sur une autre vidéo prête : les sorties ne comptent pas dans la limite de décisions.
+        if (d.choix == "publier" && base.videosA(Etape.PRETE).isNotEmpty()) return true
+        return base.decisions(60).count { it.jour.startsWith(jour) && it.choix != "publier" } < r.decisionsMax && (v != null && !coincee || t - d.ts >= H(3))
     }
 
     private suspend fun intelligence() {

@@ -21,10 +21,10 @@ class RegieTest {
 
     @Test fun `deux semaines en accelere avec la demo`() = banc { naitre(); assertEquals("Pli (démo)", s.reglages.v.identite!!.nom)
         repeat(14 * 24) { s.regie.battement(); horloge.avancer(1.0) }
-        val d = base.decisions(100); val parJour = d.groupBy { it.jour.take(10) }; assertEquals("chaque jour", 14, parJour.size); assertTrue("plusieurs décisions certains jours", parJour.any { it.value.size > 1 }); assertTrue("jamais plus que le réglage", parJour.all { it.value.size <= s.reglages.v.decisionsMax }); assertEquals("dans l'ordre", d.sortedByDescending { it.ts }, d); val sorties = base.videosA(Etape.PUBLIEE)
+        val d = base.decisions(100); val parJour = d.groupBy { it.jour.take(10) }; assertEquals("chaque jour", 14, parJour.size); assertTrue("plusieurs décisions certains jours", parJour.any { it.value.size > 1 }); assertTrue("jamais plus que le réglage", parJour.all { it.value.count { x -> x.choix != "publier" } <= s.reglages.v.decisionsMax }); assertEquals("dans l'ordre", d.sortedByDescending { it.ts }, d); val sorties = base.videosA(Etape.PUBLIEE)
         println("décisions : " + d.reversed().joinToString { it.choix } + " ; publiées ${sorties.size}")
         assertTrue("des jours sans publication", d.count { it.choix != "publier" } >= 5); assertTrue(d.any { it.choix == "rien" }); assertTrue(sorties.size >= 2)
-        assertEquals("une sortie par jour au plus", sorties.size, sorties.map { Temps.jour(it.publieeLe!!) }.toSet().size)
+        assertEquals("chaque vidéo sort une seule fois", sorties.size, sorties.map { it.youtubeId!! }.toSet().size); d.filter { it.choix == "publier" }.let { assertEquals("jamais choisie deux fois", it.size, it.map { x -> x.videoId }.toSet().size) }
         assertEquals("aucun doublon", s.fauxYoutube.nombreVideos, base.videos().count { it.youtubeId != null })
         humain.programmees.take(3).forEach { assertTrue("24 h pour les premières", it.publierLe!! - it.majLe >= 24 * 3_600_000L) }
         val c = base.fluxCommentaires(); val l = c.first(); assertTrue(l.any { it.etat == "repondu" })
@@ -109,10 +109,10 @@ class RegieTest {
         val plusTard = horloge.t + 3_600_000
         regle(.98, plusTard); assertFalse("forfait" in s.outillage.stats()); regle(.99, plusTard); assertTrue("forfait" in s.outillage.stats()); regle(1.0, horloge.t - 1); assertFalse("relevé périmé", "forfait" in s.outillage.stats()) }
 
-    @Test fun `plusieurs decisions, une seule sortie`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; for (i in listOf("a", "b")) base.mettre(prete(i).copy(etape = Etape.PRETE))
+    @Test fun `plusieurs decisions, autant de sorties qu elle veut`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; for (i in listOf("a", "b")) base.mettre(prete(i).copy(etape = Etape.PRETE))
         suspend fun publier(n: String, v: String) = try { s.sessions.appeler(SessionActive(n, Role.DECISION, null, "sonnet", 5, "", ""), "noter_decision_du_jour", args("choix" to "publier", "raison" to "oui", "video_id" to v)); "" } catch (e: RefusOutil) { e.message!! }
-        assertEquals("", publier("s-1", "a")); assertTrue(publier("s-1", "b").contains("déjà notée")); assertTrue(publier("s-2", "b").contains("Une sortie par jour")); base.mettre(base.video("a")!!.copy(etape = Etape.PUBLIEE, publieeLe = horloge.t)); assertTrue(publier("s-3", "b").contains("sortie aujourd'hui"))
-        horloge.avancer(24.0); assertEquals("", publier("s-4", "b")); assertEquals(Etape.A_POSTER, base.video("b")!!.etape) }
+        assertEquals("", publier("s-1", "a")); assertTrue(publier("s-1", "b").contains("déjà notée")); assertEquals("la première attend encore, la seconde part quand même", "", publier("s-2", "b")); assertEquals(Etape.A_POSTER, base.video("b")!!.etape); assertTrue(publier("s-3", "b").let { it.isEmpty() }); assertEquals(Etape.A_POSTER, base.video("a")!!.etape)
+        val h = s.publieur.heureDeSortie("z"); assertEquals("le délai d'annulation reste", 24 * 3_600_000L, h - horloge.t) }
 
     @Test fun `poster a la main`() = banc { naitre(); s.reglages.changer { it.copy(mode = ModeYoutube.PUBLIC, accords = Accords(publier = 1)) }; val reel = s.fauxYoutube; val v = prete("a").copy(etape = Etape.PRETE); base.mettre(v)
         val x = SessionActive("s-x", Role.DECISION, null, "sonnet", 5, "", ""); s.sessions.appeler(x, "noter_decision_du_jour", args("choix" to "publier", "raison" to "oui", "video_id" to "a")); assertEquals(Etape.A_POSTER, base.video("a")!!.etape); s.regie.battement(); assertEquals("rien ne part tout seul", 0, reel.nombreVideos)

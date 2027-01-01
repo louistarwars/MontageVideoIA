@@ -126,7 +126,7 @@ Quatre interrupteurs séparés : publier, répondre, masquer, modifier la chaîn
 
 ### Rendre publique une vidéo envoyée en privé
 
-Ouvre la vidéo dans l'app : « Ouvrir dans YouTube Studio », passe-la en publique, puis touche « C'est en ligne ». L'app le remarque aussi toute seule en une heure environ. Si YouTube la garde [verrouillée en privé](https://support.google.com/youtube/answer/7300965), touche « YouTube refuse de la rendre publique » et poste-la toi-même depuis la même page.
+Ouvre la vidéo dans l'app : « Ouvrir dans YouTube Studio », passe-la en publique, puis touche « C'est en ligne ». L'app le remarque aussi toute seule en une heure environ, grâce au titre, même si elle n'avait pas encore choisi cette vidéo : elle l'apprend à sa décision suivante. Si YouTube la garde [verrouillée en privé](https://support.google.com/youtube/answer/7300965), touche « YouTube refuse de la rendre publique » et poste-la toi-même depuis la même page.
 
 ### Publier toute seule
 
@@ -144,7 +144,7 @@ Chaque vidéo est alors envoyée en privé et programmée au moins 3 heures plus
 
 ## Au quotidien
 
-- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle décide plusieurs fois par jour (cinq au plus, réglable), et peut choisir de ne rien publier. Une vidéo sort par jour au maximum. Avant chaque tournage, elle pose vingt idées et en élimine presque toutes (« Carnet », puis « Ses idées »).
+- **En direct** : ce qu'elle fait et raconte, et ses décisions avec leurs raisons. Elle décide plusieurs fois par jour (cinq au plus, réglable), et peut choisir de ne rien publier. Elle publie autant de vidéos qu'elle veut, sans limite par jour. Avant chaque tournage, elle pose vingt idées et en élimine presque toutes (« Carnet », puis « Ses idées »).
 - **Vidéos, Communauté, Carnet, Stats** : tout ce qu'elle produit, répond, retient et mesure.
 - **Boîte aux lettres**, dans Communauté : tu peux lui écrire. Ce sont des avis, elle peut refuser. Seuls Pause, Annuler et les autorisations l'obligent.
 - **Rushes** : sur la page d'une vidéo, le journal brut du tournage, pour vérifier que rien n'est truqué.

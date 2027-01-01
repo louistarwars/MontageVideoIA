@@ -49,4 +49,11 @@ class YouTubeReelTest {
         } finally { s.stop(0) } } } finally { b.fermer() } }
 
     @Test fun `quota compte avant l appel`() { val b = Banc(); try { runBlocking { var appels = 0; val y = YouTubeReel({ "x" }, { throw ErreurYoutube(Panne.QUOTA, "plein") }, "http://127.0.0.1:1"); try { y.programmer("a", null); fail() } catch (e: ErreurYoutube) { assertEquals(Panne.QUOTA, e.panne) } } } finally { b.fermer() } }
+
+    @Test fun `titres de la chaine et visibilite`() = avec({ r, _ -> Triple(200, when {
+        "/playlistItems" in r.u -> """{"items":[{"contentDetails":{"videoId":"vieille"}},{"contentDetails":{"videoId":"neuve"}}]}"""
+        "/videos" in r.u && "status" in r.u -> """{"items":[{"id":"vieille","status":{"privacyStatus":"private"},"statistics":{"viewCount":"0"}},{"id":"neuve","status":{"privacyStatus":"public"},"statistics":{"viewCount":"12"}}]}"""
+        "/videos" in r.u -> """{"items":[{"id":"vieille","snippet":{"title":"[Pilote] Zombies","publishedAt":"2026-12-01T00:00:00Z"}},{"id":"neuve","snippet":{"title":"Zombies","publishedAt":"2027-01-01T00:00:00Z"}}]}"""
+        else -> """{"items":[{"id":"UC","snippet":{"title":"Pli"},"contentDetails":{"relatedPlaylists":{"uploads":"UU"}},"statistics":{"subscriberCount":"3"}}]}""" }, emptyMap()) }) { y, _ ->
+        assertEquals(listOf("neuve" to "Zombies", "vieille" to "[Pilote] Zombies"), y.titres()); assertEquals(listOf("neuve"), y.etats(listOf("vieille", "neuve")).filter { it.visibilite == "public" }.map { it.id }) }
 }

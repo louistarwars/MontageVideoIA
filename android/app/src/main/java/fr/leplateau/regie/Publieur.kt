@@ -46,31 +46,37 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
         val v = base.video(id)?.takeIf { it.etape in A_LA_MAIN } ?: return@withLock null
         try {
             // D'abord celle que l'app a envoyée, puis celles qui portent son titre. Une copie privée ne compte pas.
-            val ids = (listOfNotNull(v.youtubeId) + yt().chercherParTitre(v.titre) + yt().chercherParTitre("[Pilote] " + v.titre)).distinct()
-            val y = (if (ids.isEmpty()) emptyList() else yt().etats(ids)).filter { it.visibilite == "public" }.map { it.id }.let { p -> ids.firstOrNull { it in p } }
+            val ids = (listOfNotNull(v.youtubeId) + memeTitre(v, yt().titres())).distinct(); val p = publiques(ids); val y = ids.firstOrNull { it in p }
                 ?: return@withLock if (ids.isEmpty()) "Je ne trouve pas encore « ${v.titre} » sur la chaîne. Garde bien ce titre exact, attends une minute et réessaie." else "Je la trouve, mais YouTube dit qu'elle n'est pas encore publique. Passe-la en « Publique » dans YouTube Studio, puis réessaie. Si YouTube refuse, elle est verrouillée : poste-la toi-même depuis cette page."
             enLigne(v, y); null
         } catch (x: ErreurYoutube) { x.message }
     }
+    private fun cle(s: String) = YouTubeReel.titreSur(s).lowercase().filter { it.isLetterOrDigit() }
+    private fun memeTitre(v: Video, l: List<Pair<String, String>>): List<String> { val k = setOf(cle(v.titre), cle("[Pilote] " + v.titre)); return l.filter { cle(it.second) in k }.map { it.first } }
+    private suspend fun publiques(ids: List<String>) = if (ids.isEmpty()) emptySet() else yt().etats(ids).filter { it.visibilite == "public" }.map { it.id }.toSet()
     private suspend fun enLigne(v: Video, y: String) {
         val e = base.envoi(v.id)?.takeIf { it.youtubeId == y } ?: Envoi(v.id, "main", null, 0, youtubeId = y, etat = "envoye", ts = t).also { base.mettre(it) }
+        // Elle ne l'avait pas choisie : elle l'apprendra à sa prochaine décision.
+        if (v.etape != Etape.A_POSTER) base.mettre(Compteur(PAR_HUMAIN + v.id, t))
         habiller(v, y, e); base.mettre(v.copy(etape = Etape.PUBLIEE, youtubeId = y, publieeLe = t, publierLe = null, erreur = null, majLe = t)); reglages.changer { it.copy(derniereStats = 0, aDeprogrammer = it.aDeprogrammer - y) }
     }
-    /** Une vidéo privée est devenue publique dans Studio : on s'en aperçoit tout seul, une fois par heure. Renvoie faux si rien n'a été demandé à YouTube. */
+    /** L'humain a rendu une vidéo publique sans passer par l'app : on s'en aperçoit tout seul, une fois par heure. Renvoie faux si rien n'a été demandé à YouTube. */
     suspend fun constater(maintenant: Boolean = false): Boolean = verrou.withLock {
-        val l = base.videosA(Etape.PRIVEE).filter { it.youtubeId != null && it.youtubeId !in reglages.v.aDeprogrammer }; if (l.isEmpty() || !maintenant && t - (base.compteur("constat") ?: 0) < 3_600_000L) return@withLock false
-        val p = yt().etats(l.mapNotNull { it.youtubeId }).filter { it.visibilite == "public" }.map { it.id }; base.mettre(Compteur("constat", t))
-        l.filter { it.youtubeId in p }.forEach { v -> enLigne(v, v.youtubeId!!); humain.prevenir("En ligne", "J'ai vu que « ${v.titre} » est publique. Je vais suivre ses chiffres et ses commentaires.", v.id) }; true
+        val vs = base.videos(); val l = vs.filter { it.etape == Etape.PRIVEE || it.etape == Etape.PRETE || it.etape == Etape.A_POSTER }
+        if (l.isEmpty() || !maintenant && t - (base.compteur("constat") ?: 0) < 3_600_000L) return@withLock false
+        // Les vidéos déjà connues de l'app gardent leur fiche ; les autres se reconnaissent à leur titre.
+        val prises = vs.mapNotNull { it.youtubeId }.toSet(); val chaine = if (l.any { it.youtubeId == null }) yt().titres().filter { it.first !in prises } else emptyList()
+        val ids = l.associateWith { v -> v.youtubeId?.let { listOf(it) } ?: memeTitre(v, chaine) }; val p = publiques(ids.values.flatten().distinct().filter { it !in reglages.v.aDeprogrammer })
+        for ((v, x) in ids) { val y = x.firstOrNull { it in p } ?: continue; enLigne(v, y); humain.prevenir("En ligne", "J'ai vu que « ${v.titre} » est publique. Je vais suivre ses chiffres et ses commentaires.", v.id) }
+        base.mettre(Compteur("constat", t)); true
     }
     /** Une miniature refusée (chaîne non vérifiée par téléphone…) ne bloque pas la vidéo ; un quota épuisé, si. */
     private suspend fun doux(b: suspend () -> Unit) { try { b() } catch (e: ErreurYoutube) { if (e.panne != Panne.REFUS && e.panne != Panne.INTROUVABLE) throw e; humain.prevenir("Détail refusé par YouTube", e.message.orEmpty(), "detail") } }
 
     suspend fun heureDeSortie(sauf: String): Long {
         val autres = base.videos().filter { it.id != sauf && (it.etape == Etape.PUBLIEE || it.etape == Etape.PROGRAMMEE || it.etape == Etape.SUSPENDUE) }
-        val delai = if (autres.size < 3) 24L else 3L; var h = t + delai * 3_600_000L
-        // Une sortie par jour au maximum.
-        val pris = autres.mapNotNull { (it.publieeLe ?: it.publierLe)?.let(Temps::jour) }.toSet()
-        while (Temps.jour(h) in pris) h = Temps.date(h).plusDays(1).toInstant().toEpochMilli(); return h
+        // Autant de sorties qu'elle veut. Ce délai ne sert qu'à laisser le temps d'annuler.
+        return t + (if (autres.size < 3) 24L else 3L) * 3_600_000L
     }
 
     suspend fun programmer(v: Video) = verrou.withLock {
@@ -130,4 +136,5 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
             else if (x.visibilite == "public") { base.mettre(v.copy(etape = Etape.PUBLIEE, publieeLe = v.publierLe, majLe = t)); humain.prevenir("En ligne", "« ${v.titre} » vient de sortir.", v.id) } }
         return true
     }
+    companion object { /** Sorties faites par l'humain sans qu'elle les ait choisies. */ const val PAR_HUMAIN = "parhumain:" }
 }

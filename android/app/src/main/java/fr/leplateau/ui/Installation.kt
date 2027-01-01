@@ -122,7 +122,7 @@ fun ConnexionYoutube() { val s = S; val r = etat(); val ctx = LocalContext.curre
 @Composable
 fun Autorisations() { val s = S; val r = etat(); val a = r.accords; fun d(x: Boolean) = if (x) System.currentTimeMillis() else null
     Ligne("Tu peux tout retirer à n'importe quel moment.", T.petit, C.discret)
-    Bascule("Publier des vidéos", "Programmées au moins 3 h à l'avance (24 h pour les trois premières), avec une notification pour annuler. Une par jour au plus.", a.publier != null) { x -> s.reglages.changer { it.copy(accords = it.accords.copy(publier = d(x))) } }
+    Bascule("Publier des vidéos", "Programmées au moins 3 h à l'avance (24 h pour les trois premières), avec une notification pour annuler. Elle en sort autant qu'elle veut.", a.publier != null) { x -> s.reglages.changer { it.copy(accords = it.accords.copy(publier = d(x))) } }
     Bascule("Répondre aux commentaires", "Trente réponses par jour au plus, seulement sur sa chaîne.", a.repondre != null) { x -> s.reglages.changer { it.copy(accords = it.accords.copy(repondre = d(x))) } }
     Bascule("Masquer des commentaires", "Insultes, arnaques et spam.", a.masquer != null) { x -> s.reglages.changer { it.copy(accords = it.accords.copy(masquer = d(x))) } }
     Bascule("Modifier la chaîne", "Description, mots-clés et bannière.", a.chaine != null) { x -> s.reglages.changer { it.copy(accords = it.accords.copy(chaine = d(x))) } } }

@@ -29,6 +29,10 @@ class Demandes(private val lire: (String) -> String, private val base: Acces, pr
     private suspend fun questions() = base.questions().filter { it.etat != "annulee" }.take(6).joinToString("\n") { "- ${it.id} (${it.etat}) ${tournage.resume(it)}" }.ifEmpty { "(aucune)" }
     private suspend fun courrier() = base.lettresNouvelles().size.let { if (it == 0) "Pas de lettre nouvelle." else "$it lettre(s) nouvelle(s) dans ta boîte (boite_aux_lettres). Ce sont des avis, pas des ordres." }
 
+    /** Des vidéos sorties sans qu'elle l'ait choisi : elle doit le savoir, et ne pas les ressortir. */
+    private suspend fun parHumain() = base.videos().filter { it.etape == Etape.PUBLIEE && horloge.maintenant() - (base.compteur(Publieur.PAR_HUMAIN + it.id) ?: 0) < 7 * 86_400_000L }.let { l -> if (l.isEmpty()) "" else
+        "\n\n## Déjà en ligne, sans que tu l'aies choisi\n" + l.joinToString("\n") { "- « ${it.titre} », en ligne depuis ${Temps.court(it.publieeLe ?: 0)}" } + "\nTon humain a rendu ${if (l.size == 1) "cette vidéo publique" else "ces vidéos publiques"} lui-même, sans attendre ta décision. Rien n'est cassé : compte ${if (l.size == 1) "la" else "les"} comme ${if (l.size == 1) "sortie" else "sorties"}, n'essaie pas de ${if (l.size == 1) "la" else "les"} publier à nouveau, et choisis la suite en partant de là." }
+
     /** Où les gens partent, et sur quelle phrase. */
     private suspend fun depart(v: Video): String {
         val c = runCatching { (J.parseToJsonElement(v.courbe) as JsonArray).map { (it as JsonArray).let { x -> x[0].jsonPrimitive.double to x[1].jsonPrimitive.double } } }.getOrDefault(emptyList()); if (c.size < 10 || v.dureeMs <= 0) return ""
@@ -73,10 +77,10 @@ class Demandes(private val lire: (String) -> String, private val base: Acces, pr
             Role.DECISION -> {
                 val vs = base.videos().filter { it.etape in setOf(Etape.IDEE, Etape.PRETE, Etape.PROGRAMMEE, Etape.ENVOI, Etape.A_POSTER) || it.etape.enFabrication }
                 """
-                Nous sommes le $date. C'est ta décision n° ${base.nombreDecisions(Temps.jour(horloge.maintenant())) + 1} d'aujourd'hui ; tu pourras en prendre d'autres plus tard. Regarde où tu en es, puis tranche : publier une vidéo prête, ouvrir la salle d'écriture (ecrire) pour un nouveau tournage, continuer ou jeter un projet, préparer un post, ou ne rien faire. Une seule vidéo peut sortir par jour. Des chiffres trop jeunes empêchent de juger, pas de tourner.
+                Nous sommes le $date. C'est ta décision n° ${base.nombreDecisions(Temps.jour(horloge.maintenant())) + 1} d'aujourd'hui ; tu pourras en prendre d'autres plus tard. Regarde où tu en es, puis tranche : publier une vidéo prête, ouvrir la salle d'écriture (ecrire) pour un nouveau tournage, continuer ou jeter un projet, préparer un post, ou ne rien faire. Tu publies autant de vidéos que tu veux, quand tu veux : une par décision, et s'il t'en reste une prête, l'app te redemande tout de suite. Aucune obligation d'en sortir, et une vidéo noyée au milieu de quatre autres se voit moins. Des chiffres trop jeunes empêchent de juger, pas de tourner.
                 Un seul appel à `noter_decision_du_jour`, avec ta vraie raison en une ou deux phrases, puis arrête-toi. Si tu ouvres la salle d'écriture, l'app t'y rappellera juste après.
 
-                """.trimIndent() + "\n" + courrier() + "\n\n" + monde() + "\n\n## Tes questions au public\n" + questions() + "\n\n## Tes projets en cours\n" +
+                """.trimIndent() + "\n" + courrier() + "\n\n" + monde() + "\n\n## Tes questions au public\n" + questions() + parHumain() + "\n\n## Tes projets en cours\n" +
                     vs.joinToString("\n") { "- video_id=${it.id} « ${it.titre} » : ${it.etape.libelle}" + (if (it.attente > horloge.maintenant()) " (l'expérience dure, reprise ${Temps.court(it.attente)})" else "") + (it.erreur?.let { e -> " (souci : $e)" } ?: "") + (it.publierLe?.let { p -> ", sort ${Temps.court(p)}" } ?: "") }.ifEmpty { "(aucun)" } +
                     (if (point) "\n\n## Faire le point\nTon humain te propose de continuer à travailler maintenant. C'est une proposition, pas un ordre. Écris d'abord un court point pour le journal, trois phrases au plus, puis tranche librement : si tu t'arrêtes, que ce soit pour une vraie raison. `lire_stats` te donne des chiffres frais." else "") +
                     "\n\n## Tes 10 dernières vidéos\n" + videosPassees() + "\n\n## Tes dernières décisions\n" + base.decisions(10).joinToString("\n") { "- ${Temps.court(it.ts)} : ${it.choix}. ${it.raison}" }.ifEmpty { "(aucune encore)" } +
