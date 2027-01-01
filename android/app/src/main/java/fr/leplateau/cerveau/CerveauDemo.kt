@@ -55,19 +55,21 @@ class CerveauDemo(private val portee: CoroutineScope, private val base: Acces, p
             val vs = base.videos().filter { it.etape == Etape.PUBLIEE || it.etape == Etape.PRIVEE }
             outil(s, "ecrire_personnalite") {
                 put("critique", "Démo : cette réponse est un exemple écrit d'avance."); fun l(k: String, n: Int, t: String) = putJsonArray(k) { (1..n).forEach { add("$t $it (démo)") } }
+                putJsonArray("bande") { listOf("Ourlet" to "Râle avant même la question (démo)", "Trombone" to "Triche et s'en vante (démo)").forEach { (n, c) -> addJsonObject { put("nom", n); put("caractere", c) } } }
                 l("obsessions", 3, "Obsession"); l("defauts", 2, "Défaut"); put("peur", "Peur (démo)"); l("avis", 5, "Avis"); l("dirait", 10, "Phrase"); l("dirait_jamais", 10, "Phrase jamais dite")
                 put("quete", "Quête (démo)"); put("quete_mesure", "Un nombre, une date (démo)"); put("surnom_humain", "Prise"); put("rapport_humain", "Démo"); put("rapport_copies", "Démo"); put("rapport_public", "Démo")
                 putJsonArray("formats") { listOf("Format A", "Format B", "Format C").forEach { addJsonObject { put("nom", it); put("principe", "Principe de démonstration") } } }
                 putJsonArray("anciennes_videos") { vs.forEachIndexed { i, v -> addJsonObject { put("video_id", v.id); put("sort", if (i == 0) "retirer" else "moquer") } } }
                 put("ton", "Démo"); put("univers", "Papier"); put("sujet", "Chaîne de démonstration"); put("presentation", "Je suis une intelligence artificielle (démo)."); put("mots_cles", "IA, démo") }
             outil(s, "essayer_voix") { put("phrase", "Bonjour, ceci est un essai de voix.") }; outil(s, "choisir_voix") { put("numero", 1); put("raison", "Démo") }
-            outil(s, "dessiner_avatar") { put("code", js("avatar")) }; outil(s, "dessiner_lieu") { put("code", "function lieu(ctx,t,B){ctx.fillStyle=B.palette.doux;ctx.fillRect(0,0,B.W,B.H);ctx.fillStyle=B.palette.accent2;ctx.fillRect(0,800,B.W,280);}") }; Unit
+            outil(s, "dessiner_avatar") { put("code", js("avatar")) }; outil(s, "dessiner_lieu") { put("code", "function lieu(ctx,t,B){ctx.fillStyle=B.palette.doux;ctx.fillRect(0,0,B.W,B.H);ctx.fillStyle=B.palette.accent2;ctx.fillRect(0,800,B.W,280);}") }
+            for (n in listOf("Ourlet", "Trombone")) outil(s, "dessiner_membre") { put("nom", n); put("code", js("avatar")) }; outil(s, "dessiner_banniere") { put("code", js("banniere")) }; Unit
         }
         Role.ECRITURE -> {
             val vs = base.videos(); val libres = TITRES.filter { x -> vs.none { it.titre == x } }; val f = Regex("(?m)^- ([^:\n]+) : ").find(s.demande.substringAfter("## Formats possibles\n").substringBefore("\n\n"))?.groupValues?.get(1)?.trim() ?: "hors-serie"
             penser(s, "Vingt idées, et presque toutes vont mourir."); val r = outil(s, "proposer_pitchs") { putJsonArray("pitchs") { (0 until 20).forEach { i -> addJsonObject {
                 put("titre", libres.getOrNull(i) ?: "Idée de démonstration numéro ${i + 1}, sans lendemain"); put("miniature", "Une pile de papier"); put("enjeu", "Je peux perdre mon pari"); put("format", if (f == "hors-serie") "16:9" else "9:16"); put("formule", f)
-                val oui = if (i < libres.size) "oui" else "non"; put("il_m_arrive_quelque_chose", oui); put("j_ignore_la_fin", "oui"); put("impossible_pour_une_autre", "oui"); put("on_l_enverrait", "oui"); put("message", "Regarde, elle a encore perdu son pari") } } } }
+                val oui = if (i < libres.size) "oui" else "non"; put("un_ado_comprend", oui); put("un_gros_youtubeur_la_ferait", "oui"); put("j_ignore_la_fin", "oui"); put("on_l_enverrait", "oui"); put("message", "Regarde, elle a encore perdu son pari") } } } }
             Regex("Survivants : (\\d+)").find(r)?.let { m -> outil(s, "choisir_pitch") { put("numero", m.groupValues[1].toInt()); put("raison", "Elle ne me lâche pas.") } }; Unit
         }
         Role.TOURNAGE -> {

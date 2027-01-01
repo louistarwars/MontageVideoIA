@@ -149,7 +149,7 @@ class Sessions(
             val s = actives.values.find { it.id == c.getOrNull(1) && Memes.egal(it.jeton, r.jeton) } ?: return Reponse.texte("interdit", 401)
             if (r.methode != "POST") return Reponse(405)
             val corps = r.texte(); s.demarree = true
-            return Mcp.traiter(corps, s.outils) { n, a -> runBlocking { appeler(s, n, a) } }
+            return Mcp.traiter(corps, s.outils.filter { it.nom !in Catalogue.RANGES }) { n, a -> runBlocking { appeler(s, n, a) } }
         }
         if (!Memes.egal(reglages.jetonLocal, r.jeton)) return Reponse.texte("interdit", 401)
         return when (c[0]) {
@@ -161,7 +161,7 @@ class Sessions(
                     "mcp.json" -> if (s.outils.isEmpty()) Reponse.json("{\"mcpServers\":{}}") else Reponse.json(buildJsonObject { putJsonObject("mcpServers") { putJsonObject("plateau") { put("type", "http"); put("url", "$url/mcp/${s.id}"); putJsonObject("headers") { put("Authorization", "Bearer ${s.jeton}") }; put("timeout", 1_500_000); put("alwaysLoad", true) } } }.toString())
                     "systeme.txt" -> Reponse.texte(s.systeme)
                     "demande.txt" -> Reponse.texte(s.demande)
-                    "reglage.txt" -> Reponse.texte("${s.modele}\n${s.tours}\n${if (s.role.web) "WebSearch,WebFetch" else "-"}\n${((if (s.role.web) listOf("WebSearch", "WebFetch") else emptyList()) + s.outils.map { "mcp__plateau__${it.nom}" }).joinToString(",")}\n")
+                    "reglage.txt" -> Reponse.texte("${s.modele}\n${s.tours}\n${if (s.role.web) "WebSearch,WebFetch" else "-"}\n${((if (s.role.web) listOf("WebSearch", "WebFetch") else emptyList()) + s.outils.filter { it.nom !in Catalogue.RANGES }.map { "mcp__plateau__${it.nom}" }).joinToString(",")}\n")
                     "flux" -> { s.demarree = true; r.corps.bufferedReader().use { b -> while (s.ouverte) { val l = b.readLine() ?: break; FluxClaude.lire(l).forEach { recevoir(s, it) } } }
                         // Session coupée de notre côté : fermer la connexion arrête aussi Claude Code.
                         if (s.ouverte) Reponse.texte("ok") else Reponse(410) }

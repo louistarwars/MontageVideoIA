@@ -23,15 +23,24 @@ fun PanneauRefonte(video: (String) -> Unit) { val s = S; val r = etat(); if (!r.
     Spacer(Modifier.height(14.dp))
     Panneau(fond = C.doux) {
         when (r.phase) {
-            Phase.ATTENTE -> { Ligne("Prête à renaître", T.sousTitre); Ligne("Elle va relire ses vidéos, ses chiffres et ta critique, puis décider qui elle est : son caractère, sa voix, son visage, sa quête, ses formats. Ensuite elle tourne trois pilotes, en privé, et tu lui écris ce que tu en penses."); Spacer(Modifier.height(12.dp)); Bouton("Lancer sa renaissance", Modifier.fillMaxWidth(), couleur = C.accent) { s.regie.lancerRenaissance(); ServicePlateau.lancer(s.ctx) } }
+            Phase.ATTENTE -> { Ligne("Prête à renaître", T.sousTitre); Ligne("Elle va trouver de vrais concepts de divertissement et la bande de personnages qui va avec, puis tout dessiner. Ensuite elle fabrique ses premières vidéos, en privé, et tu lui écris ce que tu en penses."); Spacer(Modifier.height(12.dp)); Bouton("Lancer sa renaissance", Modifier.fillMaxWidth(), couleur = C.accent) { s.regie.lancerRenaissance(); ServicePlateau.lancer(s.ctx) } }
             Phase.RENAISSANCE -> { val m = remember(r) { s.regie.manques() }; Ligne("Elle est en train de renaître", T.sousTitre); Ligne("Tu peux fermer l'app, elle continue seule.", couleur = C.discret); Spacer(Modifier.height(8.dp))
-                listOf("Qui elle est" to "qui tu es", "Sa voix" to "ta voix", "Son visage" to "ton personnage", "L'endroit où elle vit" to "l'endroit").forEach { (l, k) -> val fait = m.none { it.startsWith(k) }; Ligne((if (fait) "Décidé : " else "À décider : ") + l.lowercase(), if (fait) T.gras else T.corps, if (fait) C.texte else C.discret) } }
-            Phase.PILOTES -> { Ligne("Elle prépare sa première vidéo et trois pilotes", T.sousTitre); Ligne("La première dira ce qu'est la chaîne. Les pilotes essaient trois formats. Rien n'est public.", couleur = C.discret); Pilotes(pilotes, video) }
-            Phase.AVIS -> { Ligne("Sa première vidéo et ses trois pilotes sont prêts", T.sousTitre); Ligne("Regarde-les, puis écris-lui. Elle lira ta lettre et choisira elle-même la suite."); Pilotes(pilotes, video); Spacer(Modifier.height(12.dp)); Ecrire("Ce que tu en penses, franchement", "Envoyer et relancer les sorties", videPermis = true) { s.portee.launch { s.regie.donnerAvis(it); ServicePlateau.lancer(s.ctx) } } }
+                listOf("Qui elle est" to "qui tu es", "Sa voix" to "ta voix", "Son visage" to "ton personnage", "Sa bande" to "ta bande", "Leur plateau" to "l'endroit").forEach { (l, k) -> val fait = m.none { it.startsWith(k) }; Ligne((if (fait) "Décidé : " else "À décider : ") + l.lowercase(), if (fait) T.gras else T.corps, if (fait) C.texte else C.discret) } }
+            Phase.PILOTES -> { Ligne("Elle prépare ses premières vidéos", T.sousTitre); Ligne("Une courte qui présente la chaîne, puis un épisode de chaque concept. Rien n'est public.", couleur = C.discret); Concepts(r.identite); Pilotes(pilotes, video); Refuser() }
+            Phase.AVIS -> { Ligne("Ses premières vidéos sont prêtes", T.sousTitre); Ligne("Regarde-les, puis écris-lui. Elle lira ta lettre et choisira elle-même la suite."); Pilotes(pilotes, video); Spacer(Modifier.height(12.dp)); Ecrire("Ce que tu en penses, franchement", "Envoyer et relancer les sorties", videPermis = true) { s.portee.launch { s.regie.donnerAvis(it); ServicePlateau.lancer(s.ctx) } } }
             Phase.SUITE -> { Ligne("Elle lit ta lettre", T.sousTitre); Ligne("Elle choisit les formats qu'elle garde et ce qui sortira.") }
             Phase.FINIE -> { Ligne("Sorties en pause", T.sousTitre) }
         }
     } }
+/** Ses concepts et sa bande, dès qu'ils existent : on peut dire non avant qu'elle y passe du temps. */
+@Composable
+private fun Concepts(id: Identite?) { val fs = id?.personnalite?.formats.orEmpty().filter { it.arrete.isEmpty() }; if (fs.isEmpty()) return
+    Spacer(Modifier.height(12.dp)); Ligne("Ses concepts", T.sousTitre); fs.forEach { f -> Spacer(Modifier.height(6.dp)); Ligne(f.nom + if (f.longue) ", vidéo longue" else ", short", T.gras); Ligne(f.principe) }
+    if (id!!.bande.isNotEmpty()) { Spacer(Modifier.height(12.dp)); Ligne("Sa bande", T.sousTitre); id.bande.forEach { m -> Spacer(Modifier.height(6.dp)); Ligne(m.nom, T.gras); Ligne(m.caractere) } }; Spacer(Modifier.height(8.dp)) }
+@Composable
+private fun Refuser() { val s = S; var ouvert by rememberSaveable { mutableStateOf(false) }; Spacer(Modifier.height(12.dp))
+    if (!ouvert) Bouton("Ses concepts ne me plaisent pas", Modifier.fillMaxWidth(), plein = false) { ouvert = true }
+    else { Ligne("Dis-lui pourquoi. Elle met tout de côté et cherche autre chose, ce qui reprend du forfait.", T.petit, C.discret); Ecrire("Ce qui ne va pas", "Lui faire trouver autre chose") { x -> ouvert = false; s.regie.lancerRenaissance(x); ServicePlateau.lancer(s.ctx) } } }
 @Composable
 private fun Pilotes(l: List<Video>, ouvrir: (String) -> Unit) = Column { l.forEach { v -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { ouvrir(v.id) }.heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Ligne(v.titre, T.gras, max = 2); Ligne(v.formule + ", " + if (v.fichier != null) "à regarder" else v.etape.libelle.lowercase(), T.petit, C.discret) } } } }
 

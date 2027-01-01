@@ -93,7 +93,7 @@ function compiler(code, noms) {
 
 let P = null; // projet chargé
 let toileP, ctx;
-let dessinAvatar = null, dessinLieu = null, objets = [], jeux = {};
+let bande = {}, membres = [], dessinAvatar = null, dessinLieu = null, objets = [], jeux = {};
 const sansControle = f => { const g = surveille; surveille = null; try { return f(); } finally { surveille = g; } };
 const signe = s => { let h = 7; for (const c of String(s)) h = h * 31 + c.charCodeAt(0) | 0; return Math.abs(h); };
 /** Bouche d'après la vraie voix : quinze mesures par seconde, de 0 à 9. */
@@ -105,6 +105,59 @@ function bouche(B, t, qui) {
 function jeuDe(B, t, qui, j = {}) {
   const g = signe(qui || 'elle') % 97, c = (t + g * .37) % 3.7, k = Math.floor((t + g) / 1.9);
   return { bouche: bouche(B, t, qui), cligne: c < .16 ? 1 - Math.abs(c - .08) / .08 : 0, regard: { x: (hachage(k, g) - .5) * .7, y: (hachage(g, k) - .5) * .4 }, tremble: 0, ...j };
+}
+const cleNom = n => String(n || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, ''), memeNom = (a, b) => cleNom(a) === cleNom(b);
+function etiquette(B, c, s, x, Y, e, fond, couleur) { c.save(); c.font = police(B, { taille: e, graisse: 700 }); const w = c.measureText(s).width; c.fillStyle = fond || B.palette.surface; arrondi(c, x - w / 2 - e * .4, Y - e, w + e * .8, e * 1.35, e * .3); c.fill(); c.restore(); texte(B, c, s, x, Y, { taille: e, graisse: 700, alignement: 'center', couleur: couleur || B.palette.texte }); return w + e * .8; }
+/** Mise en scène prête : la bande sur son plateau, la caméra va sur celui qui parle, l'écran montre question, cartes, réponses et scores. */
+function plateau(B, c, t, o) {
+  const W = B.W, H = B.H, v = B.vertical, q = o.question, pal = B.palette, ph = B.phrases;
+  const noms = (o.qui || membres).slice(0, 5), n = noms.length, moi = o.sansMoi ? 0 : 1, T = v ? 300 : n > 3 ? 320 : 395;
+  // Places : en large tout le monde en ligne, en vertical elle devant et la bande derrière.
+  const places = []; if (moi) places.push({ nom: '', x: v ? W * .5 : W * .15, y: v ? H * .615 : 640, r: v ? T * 1.25 : T * 1.15 });
+  noms.forEach((m, i) => places.push({ nom: m, x: v ? W * (n === 1 ? .5 : .17 + .66 * i / (n - 1)) : W * (n === 1 ? .6 : .38 + .5 * i / (n - 1)), y: v ? H * .43 : 660, r: T }));
+  const k = B.phrase(t), f = k < 0 ? null : ph[k], parle = f && t < f.fin + .25 ? f : null, de = parle ? places.find(p => memeNom(p.nom, parle.qui)) : null;
+  // Révélation : sur la réplique demandée, sinon la première d'elle après la dernière réponse.
+  const idx = q ? noms.map(m => ph.findIndex(p => memeNom(p.qui, m))) : []; let rev = q && o.revele != null ? o.revele : -1;
+  if (q && rev < 0) { const d = Math.max(-1, ...idx); rev = ph.findIndex((p, i) => i > d && !p.qui); }
+  const tRev = q && q.bonne != null && rev >= 0 ? ph[rev].debut + Math.min(1.1, (ph[rev].fin - ph[rev].debut) * .55) : Infinity, vu = t >= tRev;
+  // Cadrage : plan large au début, aux révélations et de temps en temps ; sinon gros plan sur qui parle.
+  const long = parle && parle.fin - parle.debut, gros = de && k > 0 && long > .9 && !(vu && k === rev) && !(o.cartes && o.cartes[k]) && (signe(parle.texte) % 7 > 1);
+  const cible = gros ? { x: de.x, y: de.y - (v ? 40 : 10), zoom: (v ? 1.9 : 2) + (signe(parle.texte) % 3) * .12 + .05 * clamp((t - parle.debut) / 4) } : { x: W / 2, y: H / 2, zoom: 1 + .02 * clamp(t / B.duree) };
+  const Hx = W / 2 / cible.zoom, Hy = H / 2 / cible.zoom; cible.x = clamp(cible.x, Hx, W - Hx); cible.y = clamp(cible.y + (gros && !v ? 60 : 0), Hy, H - Hy); if (vu && t < tRev + 1) cible.zoom *= B.choc(t, tRev, .07);
+  B.plan(c, cible, () => {
+    B.lieu(c, t);
+    for (const p of [...places].sort((a, b) => a.y - b.y)) {
+      if (gros && v && !p.nom && de.nom) continue;
+      const actif = de === p, saut = actif ? Math.abs(Math.sin((t - parle.debut) * 7)) * Math.exp(-(t - parle.debut) * 1.3) * p.r * .07 : Math.sin(t * 1.7 + signe(p.nom) % 9) * p.r * .006;
+      const i = noms.indexOf(p.nom), bon = q && vu && i >= 0 && (q.gagnants || []).some(g => memeNom(g, p.nom));
+      const h = actif ? undefined : (o.humeurs && o.humeurs[p.nom || 'moi']) || (vu && i >= 0 && t < tRev + 4 ? (bon ? 'content' : 'gene') : undefined);
+      const reg = actif ? { x: p.nom && moi && signe(parle.texte) % 3 ? (places[0].x < p.x ? -.6 : .6) * (v ? 0 : 1) : 0, y: v && p.nom && signe(parle.texte) % 3 ? .5 : 0 } : de ? { x: clamp((de.x - p.x) / 300, -1, 1) * .9, y: clamp((de.y - p.y) / 300, -1, 1) * .6 } : undefined;
+      c.save(); c.globalAlpha = .18; c.fillStyle = '#000'; c.beginPath(); c.ellipse(p.x, p.y + p.r * .49, p.r * .34, p.r * .05, 0, 0, 7); c.fill(); c.restore();
+      const dj = reg ? { regard: reg } : {}; if (p.nom) B.copie(c, p.nom, p.x, p.y - saut, p.r, t, h, dj, { sansNom: true }); else B.avatar(c, p.x, p.y - saut, p.r, t, h, dj);
+      sansControle(() => { const e = gros ? 24 : v ? 34 : 34, Y = p.y + p.r * .5 + e * .9;
+        if (p.nom && !(gros && v)) { const sc = o.scores || (q && (vu ? q.apres : q.avant)) || null, pts = sc && Object.keys(sc).find(m => memeNom(m, p.nom)); etiquette(B, c, p.nom + (pts ? '  ' + sc[pts] : ''), p.x, Y, e, bon ? pal.accent : undefined, bon ? contraste(pal.accent) : undefined); }
+        // Sa réponse s'affiche au-dessus de lui dès qu'il l'a dite.
+        if (q && p.nom && !(gros && actif)) { const j = idx[i], r = (q.reponses || {})[Object.keys(q.reponses || {}).find(m => memeNom(m, p.nom))]; if (r && j >= 0 && t >= ph[j].debut + .5) { const a = ease.depasse(clamp((t - ph[j].debut - .5) / .3)); c.save(); c.translate(p.x, p.y - p.r * .5 - 8); c.scale(a, a); const l = couperCourt(B, c, r, v ? 300 : 340, 40); c.globalAlpha = vu && !bon ? .45 : 1; etiquette(B, c, l, 0, 0, 40, bon ? pal.accent : pal.texte, bon ? contraste(pal.accent) : pal.fond); c.restore(); } } });
+    }
+    if (!gros) sansControle(() => ecran(B, c, t, o, q, k, vu, tRev));
+  });
+  // En gros plan, la réponse qu'on vient de donner claque à l'écran.
+  if (gros && q && de.nom) sansControle(() => { const r = (q.reponses || {})[Object.keys(q.reponses || {}).find(m => memeNom(m, de.nom))]; if (r && ph.findIndex(p => memeNom(p.qui, de.nom)) === k && t >= parle.debut + .5) { const a = ease.depasse(clamp((t - parle.debut - .5) / .3)); c.save(); c.translate(v ? W / 2 : clamp(W / 2 + (de.x - cible.x) * cible.zoom, 420, W - 420), v ? 330 : 150); c.scale(a, a); etiquette(B, c, couperCourt(B, c, r, v ? W * .8 : 760, v ? 96 : 104), 0, 0, v ? 96 : 104, pal.accent, contraste(pal.accent)); c.restore(); } });
+}
+const contraste = h => { const x = parseInt(String(h).slice(1), 16), l = .299 * (x >> 16) + .587 * (x >> 8 & 255) + .114 * (x & 255); return l > 150 ? '#14101f' : '#ffffff'; };
+function couperCourt(B, c, s, larg, taille) { c.save(); c.font = police(B, { taille, graisse: 700 }); let x = String(s); while (x.length > 3 && c.measureText(x).width > larg) x = x.slice(0, -2).trimEnd() + '…'; c.restore(); return x; }
+/** Le grand écran du plateau : la question, puis la réponse ; ou un dessin ; ou une carte. */
+function ecran(B, c, t, o, q, k, vu, tRev) {
+  const W = B.W, v = B.vertical, pal = B.palette, X = v ? 70 : W * .2, Y = v ? 190 : 50, w = v ? W - 140 : W * .6, h = v ? 400 : 330; let carte = null, d = 0;
+  if (o.cartes) for (const i of Object.keys(o.cartes).map(Number).sort((a, b) => a - b)) if (i <= k) { carte = o.cartes[i]; d = B.phrases[i].debut; }
+  const montre = vu ? (q.bonne + (q.unite ? ' ' + q.unite : '')) : carte != null && carte !== '' ? carte : q ? q.texte : null; if (!montre && !o.dessin) return; if (vu) d = tRev;
+  const a = d > 0 || !q ? ease.depasse(clamp((t - d) / .35)) : 1; c.save(); c.translate(X + w / 2, Y + h / 2); c.scale(.9 + .1 * a, .9 + .1 * a); c.translate(-w / 2, -h / 2);
+  c.fillStyle = pal.texte; arrondi(c, -10, -10, w + 20, h + 20, 34); c.fill(); c.fillStyle = vu ? pal.accent : pal.surface; arrondi(c, 0, 0, w, h, 26); c.fill(); c.save(); arrondi(c, 0, 0, w, h, 26); c.clip();
+  if (o.dessin && !vu && (carte == null || carte === '')) { c.save(); try { o.dessin(c, t, w, h); } finally { c.restore(); } }
+  else if (montre) { const haut = q && !vu && q.choix && q.choix.length && carte == null ? h * .5 : h; let e = vu ? 120 : 76, l; for (; e > 34; e -= 4) { c.font = police(B, { taille: e, graisse: 800, police: B.police.titre }); l = couper(c, String(montre), w - 90); if (l.length * e * 1.15 <= haut - 40 && l.every(m => c.measureText(m).width <= w - 90)) break; }
+    const top = (haut - l.length * e * 1.15) / 2 + e * .88; l.forEach((m, i) => texte(B, c, m, w / 2, top + i * e * 1.15, { taille: e, graisse: 800, alignement: 'center', couleur: vu ? contraste(pal.accent) : pal.texte, police: B.police.titre }));
+    if (haut < h) { const nb = q.choix.length, col = nb > 3 || v ? 2 : nb, lw = (w - 60) / col, lh = (h * .5 - 24) / Math.ceil(nb / col); q.choix.forEach((m, i) => { const x = 30 + (i % col) * lw, y = haut + Math.floor(i / col) * lh; c.fillStyle = pal.doux; arrondi(c, x + 6, y + 4, lw - 12, lh - 10, 14); c.fill(); const es = Math.min(44, lh * .5); texte(B, c, couperCourt(B, c, m, lw - 50, es), x + lw / 2, y + lh / 2 + es * .3, { taille: es, graisse: 700, alignement: 'center', couleur: pal.texte }); }); } }
+  c.restore(); c.restore();
 }
 function outils(W, H, s) {
   const vertical = H > W;
@@ -120,12 +173,16 @@ function outils(W, H, s) {
       if (surveille && c === ctx && P.sousTitres) { const T = c.getTransform(), Y = T.b * x + T.d * y + T.f, r = taille * Math.hypot(T.b, T.d) * .12, b = H > W ? [.75, .82] : [.86, .97]; if (Y + r > H * b[0] && Y - r < H * b[1]) masque = true; }
       c.save(); c.translate(x - taille / 2 + j.tremble * Math.sin(t * 71) * taille * .015, y - taille / 2); c.scale(taille / 1000, taille / 1000);
       try { dessinAvatar(c, t, humeur || (f && f.humeur) || 'neutre', B, j); } finally { c.restore(); } },
-    copie: (c, nom, x, y, taille, t = 0, humeur, jeu) => {
-      const n = Math.max(8, Math.round(taille)), cle = 'c' + n, o = B[cle] || (B[cle] = toile(n, n)), g = o.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, n, n);
-      const f = B.phrases.find(f => f.qui === nom && t >= f.debut - .15 && t < f.fin + .5);
-      if (dessinAvatar) { g.save(); g.scale(n / 1000, n / 1000); try { dessinAvatar(g, t + signe(nom) % 50 / 10, humeur || (f && f.humeur) || 'neutre', B, jeuDe(B, t, nom, jeu)); } finally { g.restore(); } }
-      g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .42; g.fillStyle = `hsl(${signe(nom) % 360} 70% 50%)`; g.fillRect(0, 0, n, n);
-      c.drawImage(o, x - taille / 2, y - taille / 2, taille, taille); sansControle(() => { const e = Math.max(34, taille * .12), Y = y + taille * .5 + e * 1.1; c.save(); c.font = police(B, { taille: e, graisse: 700 }); const w = c.measureText(nom).width; c.fillStyle = B.palette.surface; arrondi(c, x - w / 2 - e * .4, Y - e, w + e * .8, e * 1.35, e * .3); c.fill(); c.restore(); texte(B, c, nom, x, Y, { taille: e, graisse: 700, alignement: 'center' }); }); },
+    copie: (c, nom, x, y, taille, t = 0, humeur, jeu, o = {}) => {
+      const f = B.phrases.find(f => memeNom(f.qui, nom) && t >= f.debut - .15 && t < f.fin + .5), H2 = humeur || (f && f.humeur) || 'neutre', dessin = bande[cleNom(nom)];
+      if (dessin) { const j = jeuDe(B, t, f ? f.qui : nom, jeu); c.save(); c.translate(x - taille / 2 + j.tremble * Math.sin(t * 71) * taille * .015, y - taille / 2); c.scale(taille / 1000, taille / 1000); try { dessin(c, t + signe(nom) % 50 / 10, H2, B, j); } catch (e) { throw new Error(`personnage « ${nom} » : ${e.message}`); } finally { c.restore(); } }
+      else if (dessinAvatar) {
+        const n = Math.max(8, Math.round(taille)), cle = 'c' + n, q = B[cle] || (B[cle] = toile(n, n)), g = q.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, n, n);
+        g.save(); g.scale(n / 1000, n / 1000); try { dessinAvatar(g, t + signe(nom) % 50 / 10, H2, B, jeuDe(B, t, nom, jeu)); } finally { g.restore(); }
+        g.globalCompositeOperation = 'source-atop'; g.globalAlpha = .42; g.fillStyle = `hsl(${signe(nom) % 360} 70% 50%)`; g.fillRect(0, 0, n, n); c.drawImage(q, x - taille / 2, y - taille / 2, taille, taille); }
+      if (o.sansNom) return;
+      sansControle(() => { const e = Math.max(34, taille * .12); etiquette(B, c, nom, x, y + taille * .5 + e * 1.1, e); }); },
+    plateau: (c, t, o = {}) => plateau(B, c, t, o),
     lieu: (c, t = 0) => sansControle(() => {
       const e = Math.max(W / 1920, H / 1080); c.save(); c.translate(W / 2 - 960 * e, H / 2 - 540 * e); c.scale(e, e); const L = Object.create(B); L.W = 1920; L.H = 1080;
       try {
@@ -152,6 +209,7 @@ async function charger(o) {
   if (!(window.MathJax && window.MathJax.tex2svg) && /formule/.test(tout)) { await biblio('lib/mathjax.js'); await window.MathJax.startup.promise; }
   trois3.forEach(r => { r.dispose(); r.forceContextLoss(); }); trois3 = [];
   P = o; dessinAvatar = o.avatar ? compiler(o.avatar, ['dessiner']).dessiner : null;
+  bande = {}; membres = (o.bande || []).map(m => m.nom); for (const m of o.bande || []) if (m.code) { let f; try { f = compiler(m.code, ['dessiner']).dessiner; } catch (e) { throw new Error(`personnage « ${m.nom} » : ${e.message}`); } if (!f) throw new Error(`personnage « ${m.nom} » : la fonction dessiner(ctx, t, humeur, B, jeu) est absente`); bande[cleNom(m.nom)] = f; }
   try { dessinLieu = o.lieu ? compiler(o.lieu, ['lieu']).lieu : null; } catch (e) { throw new Error('lieu : ' + e.message); }
   if (o.lieu && !dessinLieu) throw new Error('la fonction lieu(ctx, t, B) est absente');
   objets = (o.objets || []).map(x => { let f; try { f = compiler(x.code, ['objet']).objet; } catch (e) { throw new Error(`objet « ${x.nom} » : ${e.message}`); } if (!f) throw new Error(`objet « ${x.nom} » : la fonction objet(ctx, t, B) est absente`); return { ...x, f }; });

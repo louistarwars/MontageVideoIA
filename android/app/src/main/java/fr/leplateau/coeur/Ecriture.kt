@@ -33,6 +33,9 @@ object Slop {
         if ("Gradient(" in code) for (m in Regex("#([0-9a-fA-F]{6})").findAll(code.substring(code.indexOf("Gradient(")).take(600))) { val (r, g, b) = m.groupValues[1].chunked(2).map { it.toInt(16) }; if (b > 110 && r > 60 && g < minOf(r, b) * .75 && r < b * 1.15) return "Un dégradé violet : c'est la signature du contenu IA. Prends un aplat, ou une vraie lumière dans ton lieu." }
         return null
     }
+    /** Une chaîne qui se regarde le nombril : sa mémoire, son carnet, ses réveils, sa batterie, ses ordres à elle-même. Personne ne clique là-dessus. */
+    private val NOMBRIL = Regex("\\b(ma|sa|ta) (mémoire|batterie)\\b|\\b(mon|son|ton) (carnet|réveil|forfait|prompt|humain|code source|téléphone)\\b|\\b(mes|ses|tes) (copies|sessions|réveils|règles à moi)\\b|\\b(une|ma|sa|la) copie (de moi|d'elle|neuve)|copies de (moi|elle)\\b|\\b(je me|elle se|tu te) (réveill|rallum|recopi|dupliqu)|\\b(m'|s'|me |se )(éteins|éteint|éteindre|effac)|\\b(moi|elle|version de moi) (précédente?|d'avant|d'hier)\\b|\\bandroid\\b|promesses? (que je me|signée)|ordres? (que je me|scellé)|(quand|chaque fois que) (le téléphone|l'appli)")
+    fun nombril(s: String): String? = NOMBRIL.find(net(s))?.let { "« ${it.value.trim()} » : ça parle de ta vie dans le téléphone, et ça n'intéresse personne. Un concept se comprend sans rien savoir de toi." }
     /** Les exemples de l'humain donnent la barre, elle n'a pas le droit de les reprendre. */
     private val EXEMPLES = listOf("j'ai enfermé 8 copies de moi une seule sait qu'elle ment", "vous votez je garde ma mémoire ou je l'efface", "mon humain a 3 heures pour annuler cette vidéo", "j'ai laissé ma chaîne à ma pire copie pendant une semaine", "dessinez-moi un corps je garde le plus voté")
     private fun mots(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), " ").split(' ').filter { it.length > 3 }.toSet()
@@ -78,10 +81,16 @@ object Arbitre {
         return vus.maxByOrNull { it.length }?.takeIf { m -> vus.all { n(it) in n(m) } }
     }
     fun numeros(s: String, cle: String, max: Int, combien: Int): List<Int> = Regex("\\d+").findAll(apres(s, cle, listOf("\n")) ?: s).map { it.value.toInt() }.filter { it in 1..max }.distinct().take(combien).toList()
+    /** « 1: OUI, parce que » pour chaque idée. */
+    fun avis(s: String, n: Int): Map<Int, Pair<Boolean, String>> = Regex("(?im)^[\\s*#-]*(\\d+)[\\s*]*[:.)]+[\\s*]*(OUI|NON)\\b[\\s*,:.;-]*(.*)$").findAll(s).map { it.groupValues }.filter { it[1].toInt() in 1..n }.associate { it[1].toInt() to (it[2].equals("OUI", true) to it[3].trim().take(160)) }
+    private val SUIS_IA = Regex("\\b(IA|intelligences? artificielles?)\\b", RegexOption.IGNORE_CASE)
+    /** L'introduction d'une vidéo longue : avant 45 secondes, elle a dit son nom, qu'elle est une IA, et présenté sa bande. `debut` = (qui, texte). */
+    fun intro(debut: List<Pair<String, String>>, nom: String, bande: List<String>): List<String> { val elle = debut.filter { it.first.isEmpty() }.joinToString(" ") { it.second }; val tout = " " + n(elle).replace(Regex(" +"), " ") + " "; fun dit(x: String) = " ${n(x)} " in tout
+        return listOfNotNull("dire que tu es une IA".takeIf { !SUIS_IA.containsMatchIn(elle) }, "dire ton nom, $nom".takeIf { nom.isNotEmpty() && !dit(nom) }, bande.filter { !dit(it) }.takeIf { it.isNotEmpty() }?.let { "présenter ${it.joinToString(", ")}" }) }
     /** Ce qui manque au récit d'un spectateur pour dire qu'il a compris. */
-    fun incompris(s: String, flouMax: Int = 5, premiere: Boolean = false): List<String> { val cles = listOf("CHAINE", "QUI", "VEUT", "RISQUE", "PASSE", "FIN", "FLOU"); val l = cles.associateWith { apres(s, it, listOf("\n")).orEmpty().trim() }; val out = ArrayList<String>()
-        if (!Regex("\\bIA\\b|intelligence artificielle|robot|machine|ordinateur|programme|logiciel", RegexOption.IGNORE_CASE).containsMatchIn(l["QUI"]!!)) out += "il n'a pas compris que tu es une IA"
-        listOf("VEUT" to "il ne sait pas ce que tu essaies de faire", "RISQUE" to "il ne voit pas ce que tu risques", "PASSE" to "il ne sait pas ce qui s'est passé", "FIN" to "il ne sait pas ce qui a changé à la fin", "CHAINE" to "il ne sait pas ce qu'on verra sur ta chaîne").filter { premiere || it.first != "CHAINE" }.forEach { (k, m) -> if (l[k]!!.trim(' ', '.', '«', '»').let { it.isEmpty() || it.startsWith("?") }) out += m }
+    fun incompris(s: String, flouMax: Int = 5, premiere: Boolean = false, /** La vidéo doit dire que celle qui anime est une IA. */ ia: Boolean = premiere): List<String> { val cles = listOf("CHAINE", "QUI", "VEUT", "RISQUE", "PASSE", "FIN", "FLOU"); val l = cles.associateWith { apres(s, it, listOf("\n")).orEmpty().trim() }; val out = ArrayList<String>()
+        if (ia && !Regex("\\bIA\\b|intelligence artificielle|robot|machine|ordinateur|programme|logiciel|assistante? virtuel", RegexOption.IGNORE_CASE).containsMatchIn(l["QUI"]!! + " " + l["PASSE"]!!)) out += "il n'a pas compris que celle qui anime est une IA"
+        listOf("VEUT" to "il ne sait pas quel est le but", "RISQUE" to "il ne voit pas ce qui est en jeu, ni pourquoi rester", "PASSE" to "il ne sait pas ce qui s'est passé", "FIN" to "il ne sait pas comment ça finit", "CHAINE" to "il ne sait pas ce qu'on verra sur ta chaîne").filter { premiere || it.first != "CHAINE" }.forEach { (k, m) -> if (l[k]!!.trim(' ', '.', '«', '»').let { it.isEmpty() || it.startsWith("?") }) out += m }
         val flou = l["FLOU"]!!.split(';').map { it.trim(' ', '.') }.filter { it.isNotEmpty() && !it.startsWith("aucun", true) }; if (flou.size > flouMax) out += "${flou.size} mots ou références jamais expliqués : ${flou.joinToString().take(500)}"
         return out }
     class Depouillement(val voix: Map<String, Int>, val nuls: Int, /** null en cas d'égalité. */ val gagnant: String?) { val texte get() = voix.entries.sortedByDescending { it.value }.joinToString { "${it.key} : ${it.value}" } + if (nuls > 0) ", nuls : $nuls" else "" }
@@ -93,4 +102,26 @@ object Arbitre {
     }
     /** Citation fidèle, à la ponctuation près. Des points de suspension autorisent une coupe. */
     fun cite(citation: String, source: String): Boolean { val s = " " + n(source).replace(Regex(" +"), " ") + " "; var pos = 0; val bouts = citation.split("…", "[...]", "...").map { n(it).replace(Regex(" +"), " ") }.filter { it.isNotEmpty() }; if (bouts.isEmpty()) return false; for (b in bouts) { val i = s.indexOf(" $b ", pos); if (i < 0) return false; pos = i + b.length }; return true }
+}
+
+/** Une question posée à toute la bande. Chacun répond sans connaître la réponse des autres ; les points sont comptés ici, jamais par une IA. */
+@kotlinx.serialization.Serializable
+data class QuestionManche(val texte: String, val points: String = "aucun", val choix: List<String> = emptyList(), val bonne: String? = null, val unite: String = "")
+@kotlinx.serialization.Serializable
+data class Manche(val id: String, val nom: String, val questions: List<QuestionManche>, val reponses: List<Map<String, String>>, val gagnants: List<List<String>>, /** Ce qui s'affiche sous chacun après la question. */ val scores: List<Map<String, String>>)
+object Scores {
+    /** Comment on gagne le point : bonne réponse, nombre le plus proche, réponse que personne d'autre n'a, même réponse qu'un autre, ou rien à gagner. */
+    val REGLES = listOf("bonne_reponse", "plus_proche", "seul_a_le_dire", "comme_un_autre", "aucun")
+    private fun n(s: String) = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\b(le|la|les|l|un|une|des|du|de)\\b"), " ").replace(Regex(" +"), " ").trim()
+    fun nombre(s: String): Double? { val x = s.replace(Regex("(?<=\\d)[ .\u00a0\u202f'](?=\\d{3}(\\D|$))"), ""); val m = Regex("-?\\d+([.,]\\d+)?").find(x) ?: return null; val v = m.value.replace(',', '.').toDoubleOrNull() ?: return null; val apres = x.substring(m.range.last + 1).trimStart().lowercase(); return v * when { apres.startsWith("milliard") -> 1e9; apres.startsWith("million") -> 1e6; apres.startsWith("mille") -> 1e3; else -> 1.0 } }
+    fun gagnants(q: QuestionManche, rep: Map<String, String>): List<String> = when (q.points) {
+        "bonne_reponse" -> rep.filter { q.bonne != null && n(it.value) == n(q.bonne) }.keys.toList()
+        "plus_proche" -> { val b = q.bonne?.let(::nombre); val e = rep.mapNotNull { (k, v) -> nombre(v)?.let { k to kotlin.math.abs(it - (b ?: 0.0)) } }; val m = e.minOfOrNull { it.second }; if (b == null || m == null) emptyList() else e.filter { it.second == m }.map { it.first } }
+        "seul_a_le_dire" -> rep.filter { (k, v) -> rep.none { it.key != k && n(it.value) == n(v) } }.keys.toList()
+        "comme_un_autre" -> rep.filter { (k, v) -> rep.any { it.key != k && n(it.value) == n(v) } }.keys.toList()
+        else -> emptyList()
+    }
+    /** « 3 | sa réponse | ce qu'il dit » */
+    fun lignes(s: String, max: Int): Map<Int, Pair<String, String>> = Regex("(?m)^[\\s*#-]*(\\d+)[\\s*]*\\|([^|\n]+)\\|(.+)$").findAll(s).map { it.groupValues }.filter { it[1].toInt() in 1..max }.associate { it[1].toInt() to (it[2].trim(' ', '*', '«', '»', '"').take(60) to it[3].trim(' ', '*', '«', '»', '"', '|').take(300)) }.filter { it.value.first.isNotEmpty() && it.value.second.isNotEmpty() }
+    fun repliques(s: String, max: Int): Map<Int, String> = Regex("(?m)^[\\s*#-]*(\\d+)[\\s*]*\\|(.+)$").findAll(s).map { it.groupValues }.filter { it[1].toInt() in 1..max }.associate { it[1].toInt() to it[2].trim(' ', '*', '«', '»', '"', '|').take(300) }.filter { it.value.isNotEmpty() }
 }

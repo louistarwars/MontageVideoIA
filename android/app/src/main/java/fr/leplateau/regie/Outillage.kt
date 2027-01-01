@@ -142,11 +142,14 @@ class Outillage(
     private suspend fun script(v: Video, a: JsonObject): ResultatOutil {
         if (v.etape != Etape.MONTAGE && v.etape != Etape.SCRIPT) throw RefusOutil(if (v.etape == Etape.IDEE || v.etape == Etape.TOURNAGE || v.etape == Etape.DERUSHAGE) "Tourne et dérushe d'abord." else "La voix est déjà enregistrée : le montage est figé.")
         val titre = a.exiger("titre", 100); Slop.titre(titre)?.let { throw RefusOutil(it) }
-        val sc = a.objets("scenes"); if (sc.size !in 2..18) throw RefusOutil("Entre 2 et 18 scènes, tu en donnes ${sc.size}.")
+        val sc = a.objets("scenes"); val maxScenes = if (v.format == "9:16") 18 else 45; if (sc.size !in 2..maxScenes) throw RefusOutil("Entre 2 et $maxScenes scènes, tu en donnes ${sc.size}.")
         val scenes = ArrayList<Scene>(); val phrases = ArrayList<Phrase>(); val rushes = base.rushes(v.id).associateBy { it.id }
         sc.forEachIndexed { i, o ->
-            scenes += Scene(v.id, i + 1, o.txt("titre").orEmpty().take(120), o.exiger("intention", 1500), miseEnScene = o.boo("mise_en_scene") == true)
             val ph = o.liste("phrases").mapNotNull { e -> when (e) { is JsonObject -> e; is JsonPrimitive -> buildJsonObject { put("texte", e.content) }; else -> null } }.filter { !it.txt("texte").isNullOrBlank() }
+            val pret = o.txt("decor") == "plateau"; val mid = o.txt("manche")?.trim().orEmpty(); val m = if (!pret || mid.isEmpty()) null else tournage.manches(v.id).find { it.id == mid } ?: throw RefusOutil("Scène ${i + 1} : manche « $mid » inconnue. Jouées : ${tournage.manches(v.id).joinToString { it.id }.ifEmpty { "aucune" }}.")
+            val nq = (o.ent("question") ?: 1) - 1; if (m != null && nq !in m.questions.indices) throw RefusOutil("Scène ${i + 1} : la manche ${m.id} a ${m.questions.size} questions.")
+            val cartes = ph.mapIndexedNotNull { k, x -> x.txt("carte")?.trim()?.take(70)?.let { k to it } }.toMap()
+            scenes += Scene(v.id, i + 1, o.txt("titre").orEmpty().take(120), o.txt("intention")?.trim()?.take(1500)?.ifEmpty { null } ?: if (pret) "Le plateau" else throw RefusOutil("Scène ${i + 1} : dis ce qu'on voit (intention)."), code = if (pret) Plateau.code(cartes, m, nq, o.ent("revele")?.minus(1)?.takeIf { it in ph.indices }) else "", miseEnScene = o.boo("mise_en_scene") == true)
             ph.forEachIndexed { k, x -> val p = x.txt("texte")!!.trim(); val ou = "Scène ${i + 1}, réplique ${k + 1}"
                 if (p.length > 260) throw RefusOutil("$ou : trop longue à l'oral (${p.length} caractères, vise moins de 160).")
                 val qui = x.txt("qui").orEmpty().trim().let { if (Textes.normaliser(it) == Textes.normaliser(identite.nom) || Textes.normaliser(it) in setOf("moi", "elle")) "" else it }; val n = x.lng("rush") ?: 0L
@@ -155,9 +158,12 @@ class Outillage(
                 phrases += Phrase(v.id, i + 1, k, tournage.masquer(p), qui = qui, humeur = x.txt("humeur")?.takeIf { it in Catalogue.HUMEURS } ?: "neutre", avantMs = (x.lng("silence_ms") ?: 0).coerceIn(0, 2500), coupee = x.boo("coupee") == true, rush = n) }
         }
         if (phrases.isEmpty()) throw RefusOutil("Aucune réplique.")
+        if (scenes.size > 1 && identite.bande.isNotEmpty() && v.format != "9:16" && scenes.count { it.code.isBlank() } > 10) throw RefusOutil("${scenes.count { it.code.isBlank() }} scènes à dessiner à la main : 10 au plus. Mets les autres sur le plateau (decor = plateau).")
         if (phrases.count { it.rush > 0 } < 2 && !v.nouveaute.startsWith("L'échec")) throw RefusOutil("Presque rien de ce qui a été tourné n'est dans le montage : cite au moins 2 rushes mot pour mot.")
-        val duree = Calage.projet(v, scenes, phrases, identite).dureeMs / 1000; val max = if (v.pilote) 95 else if (v.format == "9:16") 170 else 900
-        if (duree > max) throw RefusOutil("Trop long : environ $duree s pour un maximum de $max s. Coupe."); if (v.pilote && duree < 50) throw RefusOutil("Trop court : environ $duree s, un pilote en fait 60 à 90.")
+        val duree = Calage.projet(v, scenes, phrases, identite).dureeMs / 1000; val long = v.format != "9:16"; val max = if (long) 900 else if (v.pilote) 95 else 170
+        if (duree > max) throw RefusOutil("Trop long : environ $duree s pour un maximum de $max s. Coupe."); if (v.pilote && !long && duree < 50) throw RefusOutil("Trop court : environ $duree s, il en faut 60 à 90."); if (long && tournage.longue(v) && duree < MIN_LONGUE) throw RefusOutil("Trop court : environ $duree s. C'est une vidéo longue, vise 7 à 12 minutes (au moins ${MIN_LONGUE / 60}). Reprends des rushes que tu as laissés de côté.")
+        if (long && tournage.longue(v)) { val tot = Calage.projet(v, scenes, phrases, identite).phrasesAbsolues(); val manque = Arbitre.intro(phrases.zip(tot).filter { it.second.debutMs < 45_000 }.map { it.first.qui to it.first.texte }, identite.nom, identite.bande.map { it.nom })
+            if (manque.isNotEmpty()) throw RefusOutil("L'introduction n'est pas complète. Après l'accroche et avant 45 secondes, c'est toi qui dois ${manque.joinToString(", ")}. Puis le concept et la règle du jour, simplement.") }
         val src = a.textes("sources").filter { it.startsWith("http") }.distinct().take(20)
         base.viderScenes(v.id); base.viderPhrases(v.id); scenes.forEach { base.mettre(it) }; base.mettrePhrases(phrases)
         maj(v.copy(titre = titre, sources = src.enJson().toString(), etape = Etape.SCRIPT))
@@ -167,8 +173,9 @@ class Outillage(
         if (v.etape != Etape.SCRIPT) throw RefusOutil("Pas de montage à enregistrer, ou voix déjà faite.")
         val ph = base.phrases(v.id); if (v.testReussi != tournage.empreinte(ph)) throw RefusOutil("Ce texte n'a pas réussi le test : tester_script d'abord.")
         val d = File(dossierVideo(v.id), "voix"); val l = ph.map { p ->
-            if (p.wav != null && File(p.wav).exists()) p else { val f = File(d, "s${p.scene}-${p.ordre}.wav"); d.mkdirs(); p.copy(wav = f.path, dureeMs = tenter { fabrique.dire(p.texte, Comedie.voix(if (p.qui.isEmpty()) identite.voix else Comedie.voixDe(p.qui, identite.voix), p.humeur), f, p.coupee) }).also { base.mettrePhrases(listOf(it)) } } }
-        maj(v.copy(etape = Etape.SCENES)); val pr = Calage.projet(v, base.scenes(v.id), l, identite)
+            if (p.wav != null && File(p.wav).exists()) p else { val f = File(d, "s${p.scene}-${p.ordre}.wav"); d.mkdirs(); p.copy(wav = f.path, dureeMs = tenter { fabrique.dire(p.texte, Comedie.voix(if (p.qui.isEmpty()) identite.voix else Comedie.voixDe(p.qui, identite), p.humeur), f, p.coupee) }).also { base.mettrePhrases(listOf(it)) } } }
+        val pr = Calage.projet(v, base.scenes(v.id), l, identite); Plateau.sons(base.scenes(v.id), pr).forEach { base.mettre(it) }
+        val dessiner = base.scenes(v.id).any { it.code.isBlank() }; maj(v.copy(etape = if (dessiner) Etape.SCENES else Etape.APERCU))
         return ResultatOutil("Voix enregistrée. Durée totale : ${pr.dureeMs / 1000} s.\n" + pr.scenes.joinToString("\n") { "scène ${it.numero} : ${it.dureeMs / 1000.0} s" } + "\nTu dessineras dans une autre session : arrête-toi là.")
     }
 
@@ -193,7 +200,9 @@ class Outillage(
     private suspend fun apercu(v: Video): ResultatOutil {
         if (v.etape != Etape.APERCU) throw RefusOutil("Rien à visionner à l'étape « ${v.etape.libelle} »."); if (v.toursApercu >= 3) throw RefusOutil("Tu as déjà fait 3 aperçus. Valide avec valider_apercu.")
         val p = projet(v); val parScene = max(1, (20.0 / p.scenes.size).toInt())
-        val inst = p.scenes.flatMap { s -> (0 until parScene).map { k -> s.numero to s.dureeMs / 1000.0 * (k + .6) / parScene } }.take(24)
+        // Beaucoup de scènes : toutes celles qu'elle a dessinées, et un échantillon régulier du plateau.
+        val aVoir = if (p.scenes.size <= 24) p.scenes else { val (main, pl) = p.scenes.partition { "B.plateau(" !in it.code }; val n = (24 - main.size).coerceIn(4, pl.size); (main.take(20) + (0 until n).map { pl[it * pl.size / n] }).distinct().sortedBy { it.numero } }
+        val inst = aVoir.flatMap { s -> (0 until parScene).map { k -> s.numero to s.dureeMs / 1000.0 * (k + .6) / parScene } }.take(24)
         val r = tenter { fabrique.planches(p, inst) }; r.images.firstOrNull()?.let { enregistrerApercu(v.id, it) }
         base.video(v.id)!!.let { maj(it.copy(toursApercu = it.toursApercu + 1)) }
         return ResultatOutil(listOf(Contenu.Texte("Aperçu ${v.toursApercu + 1} sur 3. Regarde vraiment : textes coupés, chevauchements, écrans vides, lisibilité sur un téléphone, monotonie." + defauts(r.problemes))) + r.images.map { Contenu.Image(it) })
@@ -272,9 +281,30 @@ class Outillage(
     }
 }
 
+/** Les scènes du plateau : l'app les met en images et les sonorise toute seule. */
+object Plateau {
+    /** `q` : la question de la manche, telle qu'elle a vraiment été jouée. */
+    fun code(cartes: Map<Int, String>, m: Manche?, n: Int, revele: Int?): String { val o = buildJsonObject {
+        if (cartes.isNotEmpty()) putJsonObject("cartes") { cartes.forEach { (i, c) -> put("$i", c) } }
+        if (m != null) { val q = m.questions[n]; putJsonObject("question") { put("texte", q.texte); if (q.choix.isNotEmpty()) put("choix", q.choix.enJson()); q.bonne?.let { put("bonne", it) }; put("unite", q.unite); putJsonObject("reponses") { m.reponses[n].forEach { (k, v) -> put(k, v) } }; put("gagnants", m.gagnants[n].enJson())
+            if (q.points != "aucun") { putJsonObject("avant") { m.scores[n].keys.forEach { k -> put(k, m.scores.getOrNull(n - 1)?.get(k) ?: "0") } }; putJsonObject("apres") { m.scores[n].forEach { (k, v) -> put(k, v) } } } }; revele?.let { put("revele", it) } } }
+        return "function render(ctx, t, B) {\n  B.plateau(ctx, t, $o);\n}" }
+    /** Un « pop » quand chacun répond, une clochette à la bonne réponse, calés sur la vraie voix. */
+    fun sons(scenes: List<Scene>, p: Projet): List<Scene> = scenes.filter { it.bruitages == "[]" && "B.plateau(ctx, t, {" in it.code && "\"question\"" in it.code }.mapNotNull { s -> val ph = p.scenes.find { it.numero == s.numero }?.phrases ?: return@mapNotNull null
+        val o = lireObjet(s.code.substringAfter("B.plateau(ctx, t, ").substringBeforeLast(");")) ?: return@mapNotNull null; val q = o.obj("question") ?: return@mapNotNull null
+        val dits = (q.obj("reponses")?.keys ?: emptySet()).map { k -> ph.indexOfFirst { it.qui.equals(k, true) } }.filter { it >= 0 }; val r = o.ent("revele") ?: ph.withIndex().indexOfFirst { (i, x) -> i > (dits.maxOrNull() ?: -1) && x.qui.isEmpty() }
+        val l = dits.map { (ph[it].debutMs + 500) / 1000.0 to "pop" } + listOfNotNull(ph.getOrNull(r)?.takeIf { q.txt("bonne") != null }?.let { it.debutMs / 1000.0 + minOf(1.1, (it.finMs - it.debutMs) / 1000.0 * .55) to "clochette" })
+        s.copy(bruitages = buildJsonArray { l.forEach { (t, n) -> addJsonObject { put("t", t); put("son", n) } } }.toString()) }
+}
+
+/** Une vidéo longue ne fait pas moins, en secondes. */
+const val MIN_LONGUE = 300
 /** Elle joue : l'humeur s'entend, et chaque copie a sa propre voix. */
 object Comedie {
     fun voix(v: Voix, humeur: String): Voix { val (h, w) = when (humeur) { "content" -> 1.04f to 1.05f; "surprise" -> 1.1f to 1.08f; "pensif" -> .97f to .9f; "gene" -> 1.02f to .86f; "colere" -> 1.06f to 1.16f; "mauvaise_foi" -> .98f to 1.1f; "peur" -> 1.12f to 1.12f; "fier" -> .95f to .95f; "vide" -> .94f to .82f; else -> 1f to 1f }; return v.copy(hauteur = v.hauteur * h, vitesse = v.vitesse * w) }
+    /** Une voix nette par membre de la bande, toujours la même, et jamais proche de la sienne. */
+    private val BANDE = listOf(Voix("pierre", .9f, 1.02f), Voix("jessica", 1.16f, 1.08f), Voix("pierre", 1.28f, 1.1f), Voix("siwis", .84f, .98f), Voix("jessica", .86f, 1.02f), Voix("siwis", 1.3f, 1.12f))
+    fun voixDe(copie: String, id: Identite): Voix { val i = id.bande.indexOfFirst { it.nom.equals(copie, true) }; if (i < 0) return voixDe(copie, id.voix); val l = BANDE.filter { it.nom != id.voix.nom || kotlin.math.abs(it.hauteur - id.voix.hauteur) > .16f }; return l[i % l.size] }
     fun voixDe(copie: String, elle: Voix): Voix { val h = kotlin.math.abs(copie.lowercase().hashCode()); val bases = VoixEmbarquee.NOMS.toList(); val t = Timbres.NOMS.keys.toList().filter { it != elle.timbre }; return Voix(bases[h % bases.size], .8f + (h / 7 % 9) * .06f, .95f + (h / 63 % 5) * .05f, t[h / 11 % t.size]) }
 }
 

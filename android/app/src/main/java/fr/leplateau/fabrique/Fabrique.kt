@@ -31,6 +31,7 @@ class Projet(val w: Int, val h: Int, val scenes: List<ScenePrete>, val identite:
         putJsonObject("palette") { identite.palette.let { put("fond", it.fond); put("surface", it.surface); put("texte", it.texte); put("accent", it.accent); put("accent2", it.accent2); put("doux", it.doux) } }
         putJsonObject("police") { put("titre", identite.policeTitre); put("texte", identite.policeTexte) }
         if (identite.codeAvatar.isNotBlank()) put("avatar", identite.codeAvatar)
+        if (identite.bande.isNotEmpty()) putJsonArray("bande") { identite.bande.forEach { m -> addJsonObject { put("nom", m.nom); put("code", m.code) } } }
         if (identite.codeLieu.isNotBlank()) put("lieu", identite.codeLieu)
         putJsonArray("objets") { identite.objets.forEach { o -> addJsonObject { put("nom", o.nom); put("code", o.code); put("x", o.x); put("y", o.y); put("taille", o.taille) } } }
         if (jeux.isNotEmpty()) put("jeux", jeux)

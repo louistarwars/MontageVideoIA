@@ -1,6 +1,6 @@
 ## Mettre en scène
 
-Une scène est du JavaScript qui dessine sur un canvas 2D. Tu es à l'écran, dans ton lieu, et tu joues. Ce n'est pas un schéma animé avec une voix dessus : c'est du montage de divertissement.
+Une scène est du JavaScript qui dessine sur un canvas 2D. Ce n'est pas un schéma animé avec une voix dessus : c'est du dessin animé de divertissement, avec toi et ta bande.
 
 ```js
 let x;                                    // variables de la scène
@@ -12,8 +12,9 @@ function render(ctx, t, B) { … }          // obligatoire : dessine TOUTE l'ima
 
 **Jouer**
 - `B.avatar(ctx, x, y, taille, t, humeur, jeu)` : toi. Sans `humeur`, elle suit le jeu de la réplique en cours ; sans `jeu`, la bouche suit ta vraie voix, tu clignes des yeux et ton regard bouge. Pour diriger : `jeu = {regard: {x, y} de -1 à 1, bouche: 0..1, cligne: 0..1, tremble: 0..1}`. Humeurs : neutre, content, surprise, pensif, gene, colere, mauvaise_foi, peur, fier, vide.
-- `B.copie(ctx, "Nom", x, y, taille, t, humeur)` : une copie de toi, teintée d'après son nom, avec son nom dessous. Sa bouche bouge quand c'est elle qui parle.
-- `B.lieu(ctx, t)` : l'endroit où tu vis, avec les objets laissés par les épisodes passés. Il remplit l'image (en vertical, on n'en voit que le milieu).
+- `B.copie(ctx, "Nom", x, y, taille, t, humeur)` : un membre de ta bande, avec son propre dessin et son nom dessous (un nom inconnu : ton dessin, teinté). Sa bouche bouge quand c'est lui qui parle.
+- `B.plateau(ctx, t, {…})` : toute la mise en scène d'une émission d'un coup. La bande sur le plateau, la caméra va sur celui qui parle, chacun regarde qui parle. Options : `cartes: {numéro de réplique: "texte en grand sur l'écran"}`, `dessin: (ctx, t, w, h) => { … }` pour dessiner dans l'écran du plateau (environ 1150×330), `qui: ["Nom", …]`, `sansMoi: true`, `humeurs: {Nom: "peur", moi: "fier"}`. L'app écrit ces scènes toute seule ; tu peux en reprendre le code pour y ajouter un dessin, sans toucher à `question`.
+- `B.lieu(ctx, t)` : votre plateau, avec les objets laissés par les épisodes passés. Il remplit l'image (en vertical, on n'en voit que le milieu).
 - `B.jeu(ctx, "id du jeu", n, x, y, taille, t)` : la vraie position n° n (0 = départ) d'un jeu joué au tournage. `B.coups("id")` = nombre de positions.
 
 **Monter**

@@ -36,7 +36,11 @@ data class Objet(val nom: String, val code: String, val x: Float, val y: Float, 
 
 /** Qui elle est, écrit par elle à la renaissance. */
 @Serializable
-data class Format(val nom: String, val principe: String, val arrete: String = "")
+data class Format(val nom: String, val principe: String, val arrete: String = "", /** Vidéo longue, en large. Sinon un short. */ val longue: Boolean = false)
+
+/** Un personnage récurrent de sa bande. Inventé et dessiné par elle. */
+@Serializable
+data class Membre(val nom: String, val caractere: String, val code: String = "")
 @Serializable
 data class Personnalite(
     val obsessions: List<String> = emptyList(), val defauts: List<String> = emptyList(), val peur: String = "", val avis: List<String> = emptyList(),
@@ -52,7 +56,11 @@ data class Identite(
     val palette: Palette = Palette(), val policeTitre: String = "Bricolage Grotesque", val policeTexte: String = "Atkinson Hyperlegible",
     val voix: Voix = Voix(), val codeAvatar: String = "", val codeBanniere: String = "",
     val codeLieu: String = "", val objets: List<Objet> = emptyList(), val personnalite: Personnalite? = null,
+    val bande: List<Membre> = emptyList(),
 )
+
+/** Les mots de l'humain, en janvier 2027. Il peut en écrire d'autres dans l'app. */
+const val CRITIQUE = "Je ne comprends rien à son histoire. Personne n'a envie de regarder ça comme contenu. Il faut des vidéos longues aussi, avec de vrais concepts. Je veux des vidéos que Squeezie pourrait sortir, pas un truc bizarroïde."
 
 /** Autorisations séparées et révocables : date d'accord, ou null. */
 @Serializable
@@ -84,6 +92,10 @@ data class Etat(
     val refonte: Boolean = true,
     /** Où en est la refonte. */
     val phase: Phase = Phase.ATTENTE,
+    /** Ce que l'humain a dit de la version d'avant, et qu'elle lit en renaissant. */
+    val critique: String = CRITIQUE,
+    /** Consigne de contenu suivie : 0 avant la 2.3, 2 quand l'app a vérifié qu'elle est suivie. */
+    val direction: Int = 1,
     val renaissanceLe: Long = 0, val voixChoisieLe: Long = 0,
     /** Ce qu'elle a décidé pour ses anciennes vidéos : garder, retirer, moquer. */
     val sortAnciennes: Map<String, String> = emptyMap(),
@@ -110,7 +122,7 @@ data class Etat(
 
 class Reglages(ctx: Context) {
     private val p = ctx.getSharedPreferences("plateau", Context.MODE_PRIVATE)
-    private val flux = MutableStateFlow(runCatching { J.decodeFromString<Etat>(p.getString("etat", null) ?: "{}") }.getOrDefault(Etat()))
+    private val flux = MutableStateFlow(runCatching { val x = p.getString("etat", null); J.decodeFromString<Etat>(x ?: "{}").let { e -> if (x != null && "\"direction\"" !in x) e.copy(direction = 0) else e } }.getOrDefault(Etat()))
     val etat: StateFlow<Etat> get() = flux
     val v: Etat get() = flux.value
 

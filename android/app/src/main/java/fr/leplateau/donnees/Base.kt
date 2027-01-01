@@ -239,6 +239,7 @@ interface Acces {
     @Upsert suspend fun mettre(p: Page)
     @Query("SELECT * FROM Page WHERE nom=:n") suspend fun page(n: String): Page?
     @Query("SELECT * FROM Page ORDER BY nom") suspend fun pages(): List<Page>
+    @Query("DELETE FROM Page WHERE nom=:n") suspend fun oublierPage(n: String)
     @Query("SELECT * FROM Page ORDER BY nom") fun fluxPages(): Flow<List<Page>>
 
     @Upsert suspend fun mettre(p: Post): Long
