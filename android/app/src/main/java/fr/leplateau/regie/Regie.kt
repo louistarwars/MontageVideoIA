@@ -52,7 +52,7 @@ class Regie(
         base.fermerSessions(t); base.purgerPensees(t - H(24 * 30))
         if (r.aDeprogrammer.isNotEmpty() && !publieur.deprogrammer()) humain.prevenir("Annulation en attente", "YouTube est injoignable : la vidéo sera déprogrammée dès que possible.", "deprog")
         if (r.pause) return
-        youtube { publieur.verifierSorties() }
+        youtube { publieur.verifierSorties() }; youtube { publieur.constater() }
         if (r.suspendu) {
             val n = base.videosA(Etape.PROGRAMMEE).size; publieur.suspendre()
             if (n > 0) humain.prevenir("Sortie suspendue", "Refonte en cours : plus rien ne sort. La vidéo prévue reste sur YouTube, invisible.", "refonte")
@@ -168,6 +168,7 @@ class Regie(
     /** Une renaissance part d'une page blanche : les épisodes, le carnet et les histoires de l'ancien personnage sont mis de côté, pas effacés. */
     private suspend fun menage() {
         if ((base.compteur("menage") ?: 0) >= r.renaissanceLe) return
+        base.videosA(Etape.PUBLIEE).filter { it.pilote && it.creeLe < r.renaissanceLe }.forEach { base.mettre(it.copy(pilote = false)) }
         for (v in base.videos().filter { it.creeLe < r.renaissanceLe && it.pilote && it.etape != Etape.JETEE && it.etape != Etape.GARDEE }) { base.oublierEnvoi(v.id); base.mettre(v.copy(pilote = false, renduDemande = false, envoiDemande = false, publierLe = null, etape = if (v.fichier != null) Etape.GARDEE else Etape.JETEE, erreur = "d'avant la renaissance", majLe = t)) }
         val ps = base.pages(); if (ps.isNotEmpty()) { outillage.fichierIdentite("carnet-avant-${Temps.jour(t)}.md").writeText(ps.joinToString("\n\n") { "# ${it.nom}\n\n${it.contenu}" }); ps.forEach { base.oublierPage(it.nom) } }
         base.arcs().filter { !it.fini }.forEach { base.mettre(it.copy(fini = true, etat = it.etat + " (arrêté à la renaissance)", majLe = t)) }
@@ -330,7 +331,7 @@ class Regie(
         reglages.changer { it.copy(derniereStats = t) }; outillage.tournage.suivreQuestions(); return true
     }
     /** À la demande de l'humain. Renvoie ce qu'il doit savoir. */
-    suspend fun actualiser(): String = try { if (observer()) "À jour. YouTube met parfois un moment à compter un abonné ou à montrer un commentaire." else "Aucune vidéo n'est notée en ligne. Si tu en as posté une, ouvre sa page et touche « C'est en ligne »." } catch (e: ErreurYoutube) { "YouTube : ${e.message}" }
+    suspend fun actualiser(): String = try { publieur.constater(true); if (observer()) "À jour. YouTube met parfois un moment à compter un abonné ou à montrer un commentaire." else "Aucune vidéo n'est notée en ligne. Si tu en as posté une, ouvre sa page et touche « C'est en ligne »." } catch (e: ErreurYoutube) { "YouTube : ${e.message}" }
 
     private suspend fun mesurer(): Boolean {
         val vs = base.videosA(Etape.PUBLIEE); if (vs.isEmpty()) return false

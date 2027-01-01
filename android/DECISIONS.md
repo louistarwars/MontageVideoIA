@@ -88,6 +88,7 @@ Chaque choix, sa raison, et ce qui pourrait le faire changer. Vérifié dans la 
 - **Client HTTP écrit à la main** plutôt que la bibliothèque Google : dix appels suffisent, et la reprise d'envoi reste sous contrôle.
 - **Quota** : les appels sont comptés avant d'être faits et bloqués à 9 600 unités par jour, sous la limite de 10 000.
 - **Déclarations** : `containsSyntheticMedia=true` et `selfDeclaredMadeForKids=false` sur chaque envoi, y compris à la reprogrammation, car l'API efface les champs omis.
+- **Vidéo privée devenue publique** (2.3.1) : l'app regarde une fois par heure la visibilité des vidéos qu'elle a envoyées en privé (une unité de quota), et la page de la vidéo a de nouveau « C'est en ligne ». Seule une vidéo réellement publique est acceptée. L'aide de YouTube dit qu'un envoi par un projet non audité peut être [verrouillé en privé](https://support.google.com/youtube/answer/7300965), sans appel : il faut alors la reposter, d'où le second chemin. Un épisode déjà public n'est jamais remis de côté par la refonte.
 - **Posts** : préparés, puis « Copier et ouvrir YouTube ». L'envoi par l'API existe mais reste éteint.
 - **Nom et photo de la chaîne** : aucune API ne les change. Ce sont les « deux gestes ».
 

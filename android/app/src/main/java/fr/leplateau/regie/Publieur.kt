@@ -12,6 +12,7 @@ import java.io.File
 class Publieur(private val base: Acces, private val reglages: Reglages, private val outillage: Outillage, private val yt: () -> YouTube, private val humain: Humain, private val horloge: Horloge) {
     private val t get() = horloge.maintenant()
     private val verrou = Mutex()
+    private val A_LA_MAIN = setOf(Etape.A_POSTER, Etape.PRIVEE, Etape.PRETE, Etape.GARDEE)
 
     suspend fun envoyer(v0: Video, avance: suspend (Float) -> Unit) {
         val f = File(v0.fichier ?: throw ErreurYoutube(Panne.REFUS, "fichier vidéo absent")); if (!f.exists()) throw ErreurYoutube(Panne.REFUS, "fichier vidéo absent")
@@ -40,14 +41,26 @@ class Publieur(private val base: Acces, private val reglages: Reglages, private 
         if (e.etat == "miniature") { val p = outillage.projet(v).phrasesAbsolues(); if (p.isNotEmpty()) doux { yt().sousTitres(id, SousTitres.srt(p.map { Triple(it.debutMs, it.finMs, it.texte) })) }; noter(e.copy(etat = "soustitres")) }
         if (e.etat == "soustitres") { if (v.playlist.isNotBlank()) doux { yt().playlist(v.playlist, id) }; noter(e.copy(etat = "complet")) }
     }
-    /** L'humain vient de poster la vidéo depuis l'app YouTube : on la retrouve et on finit le travail. Renvoie un message en cas d'échec. */
+    /** L'humain l'a mise en ligne lui-même, en la postant ou en la passant en publique dans Studio : on la retrouve et on finit le travail. Renvoie un message en cas d'échec. */
     suspend fun posteeALaMain(id: String): String? = verrou.withLock {
-        val v = base.video(id)?.takeIf { it.etape == Etape.A_POSTER } ?: return@withLock null
+        val v = base.video(id)?.takeIf { it.etape in A_LA_MAIN } ?: return@withLock null
         try {
-            val y = yt().chercherParTitre(v.titre) ?: return@withLock "Je ne trouve pas encore « ${v.titre} » sur la chaîne. Garde bien ce titre exact, attends une minute et réessaie."
-            val e = base.envoi(id) ?: Envoi(id, "main", null, 0, youtubeId = y, etat = "envoye", ts = t).also { base.mettre(it) }
-            habiller(v, y, e); base.mettre(v.copy(etape = Etape.PUBLIEE, youtubeId = y, publieeLe = t, erreur = null, majLe = t)); reglages.changer { it.copy(derniereStats = 0) }; null
+            // D'abord celle que l'app a envoyée, puis celles qui portent son titre. Une copie privée ne compte pas.
+            val ids = (listOfNotNull(v.youtubeId) + yt().chercherParTitre(v.titre) + yt().chercherParTitre("[Pilote] " + v.titre)).distinct()
+            val y = (if (ids.isEmpty()) emptyList() else yt().etats(ids)).filter { it.visibilite == "public" }.map { it.id }.let { p -> ids.firstOrNull { it in p } }
+                ?: return@withLock if (ids.isEmpty()) "Je ne trouve pas encore « ${v.titre} » sur la chaîne. Garde bien ce titre exact, attends une minute et réessaie." else "Je la trouve, mais YouTube dit qu'elle n'est pas encore publique. Passe-la en « Publique » dans YouTube Studio, puis réessaie. Si YouTube refuse, elle est verrouillée : poste-la toi-même depuis cette page."
+            enLigne(v, y); null
         } catch (x: ErreurYoutube) { x.message }
+    }
+    private suspend fun enLigne(v: Video, y: String) {
+        val e = base.envoi(v.id)?.takeIf { it.youtubeId == y } ?: Envoi(v.id, "main", null, 0, youtubeId = y, etat = "envoye", ts = t).also { base.mettre(it) }
+        habiller(v, y, e); base.mettre(v.copy(etape = Etape.PUBLIEE, youtubeId = y, publieeLe = t, publierLe = null, erreur = null, majLe = t)); reglages.changer { it.copy(derniereStats = 0, aDeprogrammer = it.aDeprogrammer - y) }
+    }
+    /** Une vidéo privée est devenue publique dans Studio : on s'en aperçoit tout seul, une fois par heure. Renvoie faux si rien n'a été demandé à YouTube. */
+    suspend fun constater(maintenant: Boolean = false): Boolean = verrou.withLock {
+        val l = base.videosA(Etape.PRIVEE).filter { it.youtubeId != null && it.youtubeId !in reglages.v.aDeprogrammer }; if (l.isEmpty() || !maintenant && t - (base.compteur("constat") ?: 0) < 3_600_000L) return@withLock false
+        val p = yt().etats(l.mapNotNull { it.youtubeId }).filter { it.visibilite == "public" }.map { it.id }; base.mettre(Compteur("constat", t))
+        l.filter { it.youtubeId in p }.forEach { v -> enLigne(v, v.youtubeId!!); humain.prevenir("En ligne", "J'ai vu que « ${v.titre} » est publique. Je vais suivre ses chiffres et ses commentaires.", v.id) }; true
     }
     /** Une miniature refusée (chaîne non vérifiée par téléphone…) ne bloque pas la vidéo ; un quota épuisé, si. */
     private suspend fun doux(b: suspend () -> Unit) { try { b() } catch (e: ErreurYoutube) { if (e.panne != Panne.REFUS && e.panne != Panne.INTROUVABLE) throw e; humain.prevenir("Détail refusé par YouTube", e.message.orEmpty(), "detail") } }

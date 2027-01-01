@@ -20,7 +20,7 @@ interface YouTube {
     suspend fun envoyer(uri: String, fichier: File, depuis: Long, avance: suspend (Long) -> Unit): String
     suspend fun chercherParMarque(marque: String): String?
     /** Vidéo postée à la main : la plus récente de la chaîne qui porte ce titre. */
-    suspend fun chercherParTitre(titre: String): String?
+    suspend fun chercherParTitre(titre: String): List<String>
     suspend fun miniature(id: String, jpeg: ByteArray)
     suspend fun sousTitres(id: String, srt: String)
     /** null = retire la programmation et garde la vidéo privée. */

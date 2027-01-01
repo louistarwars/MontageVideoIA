@@ -33,9 +33,11 @@ class FauxYouTube(ctx: Context, private val h: Horloge) : YouTube {
         return id
     }
     override suspend fun chercherParMarque(marque: String) = o.obj("v")?.entries?.find { (it.value as JsonObject).txt("marque") == marque }?.key
-    override suspend fun chercherParTitre(titre: String): String? { verifier(); return o.obj("v")?.entries?.find { (it.value as JsonObject).txt("titre") == titre }?.key }
+    override suspend fun chercherParTitre(titre: String): List<String> { verifier(); return o.obj("v").orEmpty().entries.filter { (it.value as JsonObject).txt("titre") == titre }.map { it.key } }
     /** Pour les tests : l'humain poste lui-même. */
     fun posterALaMain(titre: String): String { val id = "simmain" + titre.hashCode(); garder(id, mapOf("titre" to JsonPrimitive(titre), "vis" to JsonPrimitive("public"), "pub" to JsonPrimitive(h.maintenant()))); return id }
+    /** Pour les tests : l'humain passe une vidéo privée en publique dans Studio. */
+    fun rendrePublique(id: String) = garder(id, mapOf("pub" to JsonPrimitive(h.maintenant())))
     override suspend fun miniature(id: String, jpeg: ByteArray) = verifier()
     override suspend fun sousTitres(id: String, srt: String) = verifier()
     override suspend fun programmer(id: String, publierLe: Long?) { verifier(); garder(id, mapOf("pub" to (publierLe?.let { JsonPrimitive(it) } ?: JsonNull))) }

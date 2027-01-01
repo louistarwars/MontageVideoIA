@@ -124,8 +124,8 @@ class YouTubeReel(
     }
 
     override suspend fun chercherParMarque(marque: String) = recentes().find { marque in (it.obj("snippet")?.textes("tags") ?: emptyList()) }?.txt("id")
-    override suspend fun chercherParTitre(titre: String): String? { fun n(s: String?) = s.orEmpty().lowercase().filter { it.isLetterOrDigit() }
-        return recentes().filter { n(it.obj("snippet")?.txt("title")) == n(titreSur(titre)) }.maxByOrNull { it.obj("snippet")?.txt("publishedAt").orEmpty() }?.txt("id") }
+    override suspend fun chercherParTitre(titre: String): List<String> { fun n(s: String?) = s.orEmpty().lowercase().filter { it.isLetterOrDigit() }
+        return recentes().filter { n(it.obj("snippet")?.txt("title")) == n(titreSur(titre)) }.sortedByDescending { it.obj("snippet")?.txt("publishedAt").orEmpty() }.mapNotNull { it.txt("id") } }
     private suspend fun recentes(): List<JsonObject> {
         val ids = lire("playlistItems", 1, "part" to "contentDetails", "playlistId" to chaine().uploads, "maxResults" to 50).objets("items").mapNotNull { it.obj("contentDetails")?.txt("videoId") }
         return if (ids.isEmpty()) emptyList() else lire("videos", 1, "part" to "snippet", "id" to ids.joinToString(",")).objets("items")

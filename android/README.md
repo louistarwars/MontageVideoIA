@@ -124,6 +124,10 @@ Quatre interrupteurs séparés : publier, répondre, masquer, modifier la chaîn
 2. Copie le titre, touche « Envoyer vers YouTube », colle-le tel quel, puis colle la description. Indique « contenu modifié ou généré : oui » et « non conçue pour les enfants ».
 3. Une fois en ligne, touche « C'est en ligne ». L'app retrouve la vidéo grâce à son titre exact, ajoute la miniature et les sous-titres, et commence à lire les commentaires.
 
+### Rendre publique une vidéo envoyée en privé
+
+Ouvre la vidéo dans l'app : « Ouvrir dans YouTube Studio », passe-la en publique, puis touche « C'est en ligne ». L'app le remarque aussi toute seule en une heure environ. Si YouTube la garde [verrouillée en privé](https://support.google.com/youtube/answer/7300965), touche « YouTube refuse de la rendre publique » et poste-la toi-même depuis la même page.
+
 ### Publier toute seule
 
 Pour qu'elle publie sans toi, ton projet Google doit passer l'[audit de conformité](https://developers.google.com/youtube/v3/guides/quota_and_compliance_audits), avec [ce formulaire](https://support.google.com/youtube/contact/yt_api_form). C'est gratuit, la réponse peut prendre des semaines, et un projet personnel peut être refusé. Si c'est accepté, éteins « Je poste les vidéos moi-même » dans Réglages.

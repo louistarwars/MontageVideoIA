@@ -501,7 +501,7 @@ class Tournage(
     private suspend fun suite(a: JsonObject): ResultatOutil {
         val p = identite.personnalite ?: throw RefusOutil("Pas de personnalité."); val g = a.liste("continuer", 1..3, 60); g.find { x -> p.formats.none { it.nom.equals(x, true) } }?.let { throw RefusOutil("Format inconnu : $it. Tes formats : ${p.formats.joinToString { it.nom }}") }
         val raison = a.exiger("raison", 800); formats().filter { f -> g.none { it.equals(f.nom, true) } }.forEach { arreterFormat(it.nom, "après les pilotes : $raison") }
-        val dehors = a.textes("sortir") + base.videos().filter { it.formule == PREMIERE }.map { it.id }; base.videos().filter { it.pilote && it.etape != Etape.JETEE }.forEach { v -> maj(v.copy(pilote = false, youtubeId = null, publierLe = null, erreur = null, etape = if (v.id in dehors && v.fichier != null) Etape.PRETE else Etape.GARDEE)); base.oublierEnvoi(v.id) }
+        val dehors = a.textes("sortir") + base.videos().filter { it.formule == PREMIERE }.map { it.id }; base.videos().filter { it.pilote && it.etape != Etape.JETEE }.forEach { v -> if (v.etape == Etape.PUBLIEE) { maj(v.copy(pilote = false)); return@forEach }; maj(v.copy(pilote = false, youtubeId = null, publierLe = null, erreur = null, etape = if (v.id in dehors && v.fichier != null) Etape.PRETE else Etape.GARDEE)); base.oublierEnvoi(v.id) }
         base.mettre(Decision(jourSuivant(), "suite", raison, null, t)); reglages.changer { it.copy(phase = Phase.FINIE, refonte = false) }; return ResultatOutil("C'est décidé. Ta chaîne repart, c'est toi qui choisis la suite. Arrête-toi là.")
     }
     private suspend fun jourSuivant(): String { val j = Temps.jour(t); val n = base.nombreDecisions(j); return if (n == 0) j else "%s#%02d".format(j, n + 1) }
